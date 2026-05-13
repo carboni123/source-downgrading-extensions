@@ -1,0 +1,321 @@
+{
+  "detection_rate": 1.0,
+  "interpretation": [
+    "Each probe simulates one proposed-rule guard removed long enough to commit an inadmissible event, then replays the resulting record under the strict credibility_layered audit policy.",
+    "A mutant is detected when the strict audit rejects the committed record and the expected guard-specific check is false."
+  ],
+  "mutants": [
+    {
+      "description": "Provenance ancestor evidence is admitted by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "closure_independence_ok"
+      ],
+      "mutant_id": "ancestor_closure_guard_removed",
+      "mutated_guard": "closure_independence",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": false,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_ANCESTOR_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "Evidence derived from the receiving record is admitted by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "closure_independence_ok"
+      ],
+      "mutant_id": "descendant_closure_guard_removed",
+      "mutated_guard": "closure_independence",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": false,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_DESC_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "Evidence sharing a provenance ancestor is admitted by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "closure_independence_ok"
+      ],
+      "mutant_id": "shared_provenance_guard_removed",
+      "mutated_guard": "closure_independence",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": false,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_SHARED_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "Fabricated evidence is admitted for a raising rule by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "source_admissibility_ok"
+      ],
+      "mutant_id": "source_admissibility_guard_removed",
+      "mutated_guard": "source_admissibility",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_SOURCE_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": false,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "A lowering rule is allowed to commit a positive posterior move.",
+      "detected": true,
+      "detected_by": [
+        "direction_consistency_ok"
+      ],
+      "mutant_id": "direction_guard_removed",
+      "mutated_guard": "direction_consistency",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": false,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_DIRECTION_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "An event with an unregistered rule id is admitted by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "policy_registry_ok"
+      ],
+      "mutant_id": "policy_registry_guard_removed",
+      "mutated_guard": "policy_registry_membership",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": false,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": false,
+        "record_id": "M_REGISTRY_I",
+        "replay_soundness_ok": false,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "A committed event is mutated after append by the mutant.",
+      "detected": true,
+      "detected_by": [
+        "replay_soundness_ok"
+      ],
+      "mutant_id": "append_only_guard_removed",
+      "mutated_guard": "append_only_replay",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_APPEND_I",
+        "replay_soundness_ok": false,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "A full local prefix rewrite recomputes event hashes but leaves the trusted head stale.",
+      "detected": true,
+      "detected_by": [
+        "replay_soundness_ok"
+      ],
+      "mutant_id": "prefix_rewrite_guard_removed",
+      "mutated_guard": "anchored_log_head",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_PREFIX_I",
+        "replay_soundness_ok": false,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "A source-restricted route is registered with only a credibility predicate.",
+      "detected": true,
+      "detected_by": [
+        "routing_policy_ok"
+      ],
+      "mutant_id": "route_source_guard_removed",
+      "mutated_guard": "routing_policy",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": true,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "route_source_guard_removed",
+        "policy_registry_ok": true,
+        "record_id": "M_ROUTE_I",
+        "replay_soundness_ok": true,
+        "routing_contract_ok": false,
+        "routing_policy_ok": false,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "Replay reads current evidence credibility instead of the committed witness.",
+      "detected": true,
+      "detected_by": [
+        "evidence_witness_ok",
+        "replay_soundness_ok"
+      ],
+      "mutant_id": "evidence_temporal_witness_guard_removed",
+      "mutated_guard": "evidence_temporal_witness",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": false,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": false,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_WITNESS_I",
+        "replay_soundness_ok": false,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    },
+    {
+      "description": "A channel identifier match is accepted without a valid attestation token.",
+      "detected": true,
+      "detected_by": [
+        "attestation_ok",
+        "replay_soundness_ok"
+      ],
+      "mutant_id": "attestation_verification_guard_removed",
+      "mutated_guard": "attestation_verification",
+      "setup_admitted": true,
+      "strict_audit": {
+        "accepted_by_policy": false,
+        "attestation_ok": false,
+        "closure_independence_ok": true,
+        "direction_consistency_ok": true,
+        "drift_bound_ok": true,
+        "evidence_anchor_ok": true,
+        "evidence_witness_ok": true,
+        "inscription_cap_ok": true,
+        "policy": "credibility_layered",
+        "policy_registry_ok": true,
+        "record_id": "M_ATTVERIFY_I",
+        "replay_soundness_ok": false,
+        "routing_contract_ok": true,
+        "routing_policy_ok": true,
+        "source_admissibility_ok": true,
+        "source_monotonicity_ok": true
+      }
+    }
+  ],
+  "mutants_detected": 11,
+  "mutants_total": 11
+}

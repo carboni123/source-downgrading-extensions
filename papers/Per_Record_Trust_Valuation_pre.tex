@@ -1,0 +1,759 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amsthm,mathtools}
+\usepackage{newtxtext,newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{prediction}{Prediction}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Trust}{\mathsf{Trust}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Inscribe}{\mathsf{Inscribe}}
+\newcommand{\SourceSet}{\Sigma}
+\newcommand{\RecordSet}{\mathcal{R}}
+\newcommand{\Contrib}{\mathcal{C}}
+\newcommand{\Intervals}{\mathcal{I}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\op}{\ensuremath{\mathrm{op}}}
+\newcommand{\obsop}{\ensuremath{\mathrm{observed}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+\newcommand{\simop}{\ensuremath{\mathrm{simulated}}}
+\newcommand{\fabop}{\ensuremath{\mathrm{fabricated}}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\argmin}{\operatorname*{arg\,min}}
+
+\title{Per-Record Trust Valuation:\\
+Scalar Integrity Bounds for Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Source downgrading constrains recursive memory writeback by requiring every derived record to carry source integrity no higher than its weakest contributor, with inference as the upper bound for derivation. That rule prevents inference laundering, but its first implementation uses a single global rank per source class: every external observation has the same trust rank, every tool output has the same trust rank, and every inferred record has the same trust rank. Production memory systems need a finer policy. Two external observations can come from sensors with different calibration histories; two tool outputs can come from channels with different authentication guarantees; two inferred records can be supported by derivations with different audit quality. This paper introduces \emph{per-record trust valuation}, a scalar extension of source downgrading that preserves the original non-amplification invariant while allowing within-class variation.
+
+Each record carries both a source class and a scalar source-integrity score $\tau(r)\in[0,1]$. Each source class $c$ is assigned an interval $[\tau_c^{-},\tau_c^{+}]$, and the intervals respect the source ordering. Derived inscription writes a record with the ordinary source-downgraded class label, transitive provenance closure, and a scalar score bounded by
+\[
+\tau(r) \leq \min\left(\tau(c_1),\ldots,\tau(c_n),\tau^+_{\infer}\right)
+\]
+for ordinary inference, with analogous operation ceilings for simulation and fabrication. The rule collapses to static source downgrading when each class interval degenerates to a point. It is not a probability-of-truth estimator and not a belief-revision rule: it measures source integrity at writeback time. Credibility may later rise or fall, but source integrity remains monotone under derivation \cite{Carboni2026TimeVaryingCredibility}.
+
+The paper gives the formal valuation rule, proves scalar non-amplification over derivation DAGs under explicit material-support and policy-pinning assumptions, identifies confidence laundering as the scalar analogue of inference laundering, and validates the rule on an executable synthetic fixture with directly-assigned channel reliabilities. The contribution of the empirical section is executable conformance, not estimator benchmarking: in six deterministic case families producing nine derived records, valuation-capped inscription obtains zero scalar ceiling violations, zero class-interval violations, zero false high-trust routes for contaminated derivations, and zero provenance-recall failures. Within-class ranking and Brier metrics are reported as sanity checks on the fixture's direct reliability assignments rather than as empirical estimator quality, since they are mechanically determined by the fixture construction. The same conformance result holds under a 20-seed perturbation sweep. The central claim is:
+\[
+\boxed{\text{per-record trust may vary within a class, but derived trust may not amplify beyond support.}}
+\]
+\end{abstract}
+
+\noindent\textbf{Evidence status.} This manuscript reports an executable invariant-conformance fixture and a 20-seed perturbation sweep implemented in the accompanying artifact. It does not claim deployment-scale calibration, learned-estimator quality, or live-agent benchmark results. The fixture results in Section~\ref{sec:evaluation} are executable property-test evidence that the implementation enforces the rule it was designed to enforce; the formal guarantees are the non-amplification propositions of Section~\ref{sec:properties}; and the open empirical problem of estimating base trust scores in real systems is explicitly out of scope (\S\ref{sec:limitations}, \S\ref{sec:future}).
+
+\medskip
+\noindent\textbf{Reproducibility.} The reported artifacts are:
+\begin{itemize}
+\item \path{results/architecture/per_record_trust_valuation_summary.json}
+\item \path{results/architecture/per_record_trust_valuation_multiseed_summary.json}
+\item \path{src/fgm/extensions/per_record_valuation.py}
+\item \path{tests/extensions/test_per_record_valuation.py}
+\item \path{benchmarks/per_record_valuation.py}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, trust valuation, provenance, confidence calibration, derived records, source integrity, inference laundering, LLM agents, information-flow control.
+
+\section{Introduction}
+\label{sec:intro}
+
+Recursive memory systems write records from records. An agent observes a fact, retrieves it later, infers a consequence, stores the consequence, retrieves the consequence, and composes it with still more records. Retrieval-augmented generation, operating-system-style LLM memory, and generative-agent architectures all make variants of this persistence loop operational \cite{Lewis2020RAG,Packer2023MemGPT,Park2023GenerativeAgents}. Without a writeback rule, the loop can turn a weakly supported or internally generated claim into a durable record that downstream components treat as externally observed. \emph{Source downgrading} addresses this failure by imposing a lattice-style integrity meet at derived writeback time: a derived record cannot carry higher source integrity than the weakest input, and derivation itself imposes \infer\ as the upper source class \cite{Carboni2026SourceDowngrading,Denning1976,MyersLiskov1997,SabelfeldMyers2003}.
+
+The static source-downgrading rule is intentionally coarse. It assigns every source class one rank. The default order is
+\[
+\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext,
+\]
+with operation-memory records handled separately. This is the right first invariant because it isolates the laundering failure: provenance propagation alone preserves lineage but does not constrain trust; naive inscription can write derived content under an inflated label. A static lattice is also easy to test. The rule either writes a derived record at or below the permitted class, or it does not.
+
+A deployed memory system, however, needs more resolution than one rank per class. The following cases are distinct but collapsed by a hard-class policy:
+\begin{enumerate}
+\item two external sensors, one calibrated and one noisy;
+\item two tool outputs, one from a signed deterministic API and one from an unaudited scraping endpoint;
+\item two reactivated records, one with intact provenance closure and one imported from an uncertain store;
+\item two inferred records, one supported by a complete derivation witness and one supported by a weak or partial witness.
+\end{enumerate}
+
+The obvious response is to attach scalar confidence scores to records. That response is dangerous if it is not constrained by the same integrity meet. If a derived record receives a score by averaging contributors, majority voting, self-rated confidence, or downstream confirmation, then a large number of high-trust contributors can mask a low-trust contaminant. A record derived from ten external observations and one simulated premise may receive a high average score even though the simulated premise materially supports the conclusion. This is not merely poor calibration. It is \emph{confidence laundering}: the scalar analogue of inference laundering.
+
+This paper introduces \emph{per-record trust valuation}: a scalar integrity layer that refines source downgrading without weakening it. Every record has a source class and a scalar trust value $\tau(r)\in[0,1]$. Each source class has an interval, and intervals respect the class ordering. Derived writeback first computes the permitted source class by the original source-downgrading rule; it then assigns a scalar value that is no greater than the minimum scalar trust of the contributors and no greater than the operation ceiling. The scalar value may distinguish records inside a class, but it cannot promote a derivation above its weakest support.
+
+The contributions are:
+\begin{enumerate}
+\item a scalar valuation model for source-integrity trust over recursive memory records;
+\item a class-consistency constraint that lets scalar values refine, rather than replace, source classes;
+\item a valuation-capped inscription rule that preserves transitive provenance and the source-downgrading invariant;
+\item proofs of scalar non-amplification and collapse to the static lattice when class intervals degenerate;
+\item an executable synthetic validation showing that valuation-capped inscription preserves scalar safety while averaging-based scalar controls launder trust.
+\end{enumerate}
+
+The point is not to replace source labels with probabilities. The point is to give source labels enough internal resolution to support routing and audit decisions while retaining the conservative writeback property that made source downgrading safe in the first place. The empirical evidence in this paper is intentionally narrow: it validates the invariant and the failure mode on a controlled fixture, not the universal correctness of any particular interval policy.
+
+\section{Background: From Source Classes to Valuations}
+\label{sec:background}
+
+\subsection{Source-integrity trust}
+
+Throughout this paper, \emph{trust} means source-integrity trust. It answers the question: how strong is the production channel by which this record entered memory? It does not directly answer whether the record's content is true. A highly trusted external observation can later be contradicted; an inference can later be confirmed. Those updates belong to credibility or belief revision. Source integrity records how the content was produced and how derivation may compose that production history.
+
+Time-varying credibility is treated as a separate field on a parallel axis \cite{Carboni2026TimeVaryingCredibility}; this paper does not revise it and assumes its inscription-time, audit-replay, and routing contracts as foundational. The contribution here is the scalar refinement of source-integrity within class intervals, which is monotone under derivation by construction.
+
+The source classes inherited from source downgrading are:
+\begin{equation}
+\SourceSet = \{\ext,\tool,\react,\infer,\simsrc,\fab,\op\}.
+\end{equation}
+The content-source ordering, excluding operation-memory records, is:
+\begin{equation}
+\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext.
+\end{equation}
+The ordering is a deployment policy. A system with signed reactivated records and untrusted tools could choose a different adjacent ordering. What must remain invariant is the meet discipline: whichever order is active at inscription time, a derived record cannot exceed the weakest support under that order.
+
+\subsection{The static source-downgrading rule}
+
+Let a derived record $r$ be constructed from a non-empty contributor set
+\[
+\Contrib = \{c_1,\ldots,c_n\}.
+\]
+Let $\operatorname{classceil}(o)$ denote the source class imposed by the derivation operation $o$ (\infer\ for ordinary derivation, \simsrc\ for simulation, \fab\ for fabrication). The static rule writes the source class as the class meet over contributor classes and the operation ceiling, and the provenance as the transitive closure of contributor identifiers:
+\begin{align}
+\Source(r) &= \meet\!\left(\operatorname{classceil}(o),\,\Source(c_1),\,\ldots,\,\Source(c_n)\right),\label{eq:static-source}\\
+\Prov(r) &= \bigcup_{c_i\in\Contrib}\left(\Prov(c_i)\cup\{\operatorname{id}(c_i)\}\right).\label{eq:static-prov}
+\end{align}
+This is the self-contained restatement used throughout the paper. For ordinary inference, the ceiling is \infer; a derivation from external and tool inputs remains \infer\ because a derivation from observations is not itself an observation. Any simulated or fabricated contributor drives the meet to that lower class. The provenance closure follows the database-provenance view that a derived artifact retains the lineage needed to audit its support \cite{Green2007,Cheney2009} and prevents the system from retaining a derived record while losing the inputs that explain its ceiling. The companion manuscript \cite{Carboni2026SourceDowngrading} develops this rule in detail; the present paper generalizes Equations~\ref{eq:static-source}--\ref{eq:static-prov} with a scalar layer and does not depend on \cite{Carboni2026SourceDowngrading} for foundational definitions.
+
+\subsection{Why hard classes are not enough}
+
+Hard classes are sufficient for the first laundering invariant, but they are insufficient for fine-grained routing. Consider a memory system that receives measurements from two external sensors:
+\begin{align*}
+S_A &: \text{signed sensor with estimated channel reliability }0.98,\\
+S_B &: \text{legacy sensor with estimated channel reliability }0.92.
+\end{align*}
+Both records are externally observed --- the channel still satisfies the integrity bar for class \ext\ under the illustrative policy of Table~\ref{tab:intervals} --- but they should not necessarily route identically. Similarly, a deterministic calculator API and a free-form web scraping tool are both tool outputs whose scalar scores can differ within the \tool\ interval. A channel whose reliability falls below the lower bound of its nominal class is not a within-class variation; it must either be reclassified to the appropriate lower class or be assigned to a refined subclass with its own interval (e.g., $\ext_{\mathrm{low}}\subset\ext$). The scalar layer adds within-class resolution, not cross-class routing.
+
+A scalar layer solves the resolution problem only if it preserves the original ceiling. Scores that are allowed to increase during derivation reintroduce laundering. The rest of the paper defines the scalar layer so that it can be expressive inside classes but monotone across derivation.
+
+\subsection{Related work}
+\label{sec:related}
+
+The closest classical reference is the Biba integrity model, which restricts information flow so that high-integrity outputs cannot depend on low-integrity inputs \cite{Biba1977}. Per-record trust valuation can be read as a scalar refinement of Biba's lattice with an explicit operation ceiling and a class-consistency check; the meet-at-derivation discipline is the integrity-side analogue of the low-watermark integrity policy. The decentralized label model \cite{MyersLiskov1997} and the broader language-based information-flow literature \cite{SabelfeldMyers2003} provide the labelling and meet machinery that source downgrading inherits; this paper does not change those mechanisms, only the value space attached to each class.
+
+Dynamic taint tracking propagates a binary or low-arity taint along data dependencies at runtime \cite{NewsomeSong2005}, and quantitative information-flow models replace the binary leak with a scalar leak measure \cite{Smith2009}. Per-record trust valuation is closer to taint tracking than to quantitative information flow: it is a per-record scalar bounded by a meet over contributors, not an information-theoretic leakage estimate over a program semantics. The non-amplification property of Section~\ref{sec:properties} is the trust-side analogue of the taint-propagation invariant ``a tainted output requires at least one tainted input,'' generalized to a bounded scalar.
+
+Provenance-semiring work models how annotations on derived data depend on inputs \cite{Green2007,Cheney2009}. Per-record valuation could be expressed as an annotation over a semiring whose addition is $\min$ (the contributor cap) and whose multiplication is the operation-ceiling meet, but this paper keeps the algebra implicit and exposes the inscription rule directly because the engineering contract --- ``never raise during derivation'' --- is easier to audit as a write-time check than as an algebraic identity.
+
+The credibility-revision questions normally associated with belief revision and truth-maintenance systems are handled by the time-varying credibility layer \cite{Carboni2026TimeVaryingCredibility}, which is treated as the parallel revisable axis. This paper's contribution is the within-class scalar resolution on the production-lineage axis, which classical integrity models leave coarse and which credibility models do not address.
+
+\section{Per-Record Trust Valuation}
+\label{sec:valuation}
+
+\subsection{Class-consistent intervals}
+
+\begin{definition}[Per-record source-integrity valuation]
+A per-record source-integrity valuation is a function
+\begin{equation}
+\tau : \RecordSet \rightarrow [0,1]
+\end{equation}
+that assigns each stored record a scalar trust score.
+\end{definition}
+
+\begin{definition}[Class interval policy]
+A class interval policy assigns each content-source class $c\in\SourceSet\setminus\{\op\}$ an interval
+\begin{equation}
+\Intervals(c) = [\tau_c^-,\tau_c^+] \subseteq [0,1].
+\end{equation}
+The policy is order-consistent when, for any classes $a\prec b$,
+\begin{equation}
+\tau_a^+ \leq \tau_b^-.
+\end{equation}
+A record $r$ is class-consistent when
+\begin{equation}
+\tau(r) \in \Intervals(\Source(r)).
+\end{equation}
+\end{definition}
+
+Order-consistent intervals guarantee that scalar valuation refines the source order rather than contradicting it. If $a\prec b$, then every score allowed for class $a$ is no greater than every score allowed for class $b$. The implementation may use strictly separated intervals ($\tau_a^+ < \tau_b^-$), touching intervals ($\tau_a^+ = \tau_b^-$), or degenerate intervals. Degenerate intervals recover the original static-lattice rule.
+
+\paragraph{Class assignment is not derived from $\tau$.}
+The source class $\Source(r)$ of a derived record is assigned by the source-downgrading meet rule before the scalar is computed (Definition~\ref{def:valuation-inscription}). Interval membership $\tau(r)\in\Intervals(\Source(r))$ is a class-consistency \emph{check} on the assigned class, not a class-\emph{derivation} from $\tau(r)$. Under touching intervals a boundary value $\tau(r)=\tau_a^+=\tau_b^-$ is consistent with both class $a$ and class $b$; the active class is whichever the meet rule assigned, never inferred from the scalar. Deployments that prefer to forbid scalar-routing ambiguity at boundaries can adopt strictly separated intervals, but neither the class-assignment property nor the non-amplification proofs of Section~\ref{sec:properties} require strict separation.
+
+Table~\ref{tab:intervals} gives an illustrative interval policy. The numbers are not universal. They are a concrete fixture policy for validation.
+
+\begin{table}[ht]
+\centering
+\caption{Illustrative class interval policy for a synthetic fixture.}
+\label{tab:intervals}
+\begin{tabular}{@{}lll@{}}
+\toprule
+Class & Interpretation & Example interval \\
+\midrule
+\fab & fabricated or source-uncertain & $[0.00,0.20]$ \\
+\simsrc & simulated or hypothetical & $[0.20,0.40]$ \\
+\infer & inferred by model or derivation & $[0.40,0.60]$ \\
+\react & reactivated prior memory & $[0.60,0.75]$ \\
+\tool & executed tool or external API & $[0.75,0.90]$ \\
+\ext & external observation & $[0.90,1.00]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The interval boundary between adjacent classes should be read as a policy boundary, not a universal epistemic fact. A deployment with adversarial tools may lower the tool interval; a deployment with signed memory import may raise some reactivated records by changing the active policy or by splitting \react\ into more specific subclasses. The scalar extension does not decide those policies. It requires them to be explicit and order-consistent.
+
+\subsection{Operation ceilings}
+
+Source downgrading already distinguishes origin labels from operation labels. External observation, tool output, and reactivation describe where content entered the system. Inference, simulation, and fabrication describe how content was produced by the system. Per-record valuation preserves that distinction with operation ceilings.
+
+\begin{definition}[Operation ceiling]
+Let $o$ be the operation that produces a candidate record. The operation ceiling $\beta_\tau(o)\in[0,1]$ is the maximum scalar source-integrity value that the operation may assign, independent of contributor scores. For the default policy:
+\begin{align}
+\beta_\tau(\derop) &= \tau^+_{\infer},\\
+\beta_\tau(\simop) &= \tau^+_{\simsrc},\\
+\beta_\tau(\fabop) &= \tau^+_{\fab}.
+\end{align}
+\end{definition}
+
+For ordinary derived records, the ceiling is $\tau^+_{\infer}$. Thus even a derivation from two high-quality external observations cannot be written with an external-level scalar score. It may be a strong inference, but it is still an inference in source-integrity terms.
+
+\subsection{Valuation-capped inscription}
+
+Let $\operatorname{classceil}(o)$ denote the source class imposed by the operation: \infer\ for derivation, \simsrc\ for simulation, and \fab\ for fabrication. Let $\meet$ return the lower-trust class under the active source order.
+
+\begin{definition}[Material contributor]
+\label{def:material}
+A contributor $c\in\Contrib$ is \emph{material} for derived record $r$ if removing $c$ from the derivation witness would change the asserted content of $r$ or would invalidate the derivation step that produced it. The contributor set $\Contrib$ in Definition~\ref{def:valuation-inscription} is required to contain every material contributor. Non-material context (retrieved-but-unused records, redundant alternate-proof inputs) may be excluded; the cap is computed over material contributors only.
+\end{definition}
+
+The minimum cap is sound only with respect to the material support. Tooling that constructs $\Contrib$ from runtime generation context (sealed contexts, derivation witnesses, support-graph tracers) is responsible for material completeness.
+
+\begin{definition}[Support certificate]
+\label{def:support-certificate}
+A support certificate for derived record $r$ is a triple $S=(\Contrib_S, o_S, w_S)$, where $\Contrib_S$ is a sufficient material contributor set, $o_S$ is the derivation operation under which $S$ is asserted, and $w_S$ is a derivation witness identifier (e.g., a sealed-context hash, prover proof object, or audited trace identifier) linking $S$ to the inscription event of $r$.
+\end{definition}
+
+The flat-set model used in Definition~\ref{def:valuation-inscription} is the single-certificate case: $\Contrib = \Contrib_S$ for one chosen certificate $S$, and non-amplification applies to every contributor in that certificate. When multiple sufficient certificates exist for the same derived content (disjunctive or redundant support), each certificate $S_j$ induces its own capped valuation $\tau_{S_j}(r)$ under the rule, and routing may select among them under a declared certificate-selection policy.
+
+\paragraph{Inscription-bound certificate selection.}
+Certificate selection must be \emph{inscription-bound}: the selected $S$ for an inscription event must be linked to that event by its witness identifier $w_S$ and cannot be substituted ex post to obtain a higher valuation. Replacing the inscription-time certificate with an alternative high-trust certificate after the fact is a laundering operation, not a re-valuation, and is rejected by the audit-replay regime borrowed from the credibility-side log discipline \cite{Carboni2026TimeVaryingCredibility}. This paper proves the invariant for the single-certificate case; the multi-certificate generalization and its associated derivation-hypergraph semantics are left to follow-up work (\S\ref{sec:future}).
+
+\begin{definition}[Per-record trust valuation inscription]
+\label{def:valuation-inscription}
+Let $r$ be a record produced by operation $o$ from a non-empty material contributor set $\Contrib=\{c_1,\ldots,c_n\}$ (Definition~\ref{def:material}). Inscription proceeds in five steps.
+\begin{enumerate}
+\item \emph{Candidate class.} Compute the meet over the operation ceiling and contributor classes,
+\begin{equation}
+\widehat{s}(r) = \meet\!\left(\operatorname{classceil}(o),\,\Source(c_1),\,\ldots,\,\Source(c_n)\right).
+\end{equation}
+\item \emph{Scalar cap.} Compute the contributor and operation cap,
+\begin{equation}
+\label{eq:scalar-bound}
+B_{\tau}(r)=\min\!\left(\beta_\tau(o),\,\tau^+_{\widehat{s}(r)},\,\tau(c_1),\,\ldots,\,\tau(c_n)\right).
+\end{equation}
+\item \emph{Provenance closure.}
+\begin{equation}
+\Prov(r) = \bigcup_{c_i\in\Contrib}\left(\Prov(c_i)\cup\{\operatorname{id}(c_i)\}\right).
+\end{equation}
+\item \emph{Candidate score.} Set $\tau_{\mathrm{cand}}(r) = \min(q(r),\,B_{\tau}(r))$ for any candidate scorer $q$, or $\tau_{\mathrm{cand}}(r) = B_{\tau}(r)$ by default. Upward clipping into $\Intervals(\widehat{s}(r))$ is never permitted.
+\item \emph{Final assignment.}
+\begin{itemize}
+\item If $\tau_{\mathrm{cand}}(r) \in \Intervals(\widehat{s}(r))$, write $\Source(r)=\widehat{s}(r)$ and $\tau(r)=\tau_{\mathrm{cand}}(r)$.
+\item Otherwise, the inscription must either (i)~lower $\Source(r)$ to some $s'\prec\widehat{s}(r)$ whose interval contains $\tau_{\mathrm{cand}}(r)$ and write $\tau(r)=\tau_{\mathrm{cand}}(r)$; (ii)~quarantine the write for review; or (iii)~reject the source-policy assignment as inconsistent for this record.
+\end{itemize}
+\end{enumerate}
+In every successful write, $\Source(r)\preceq\widehat{s}(r)$ and $\tau(r)\in\Intervals(\Source(r))$.
+\end{definition}
+
+Steps~4--5 of Definition~\ref{def:valuation-inscription} replace the bidirectional clipping rule of earlier scalar-trust schemes with a strictly one-sided cap. For cross-reference we restate the candidate-score equation as
+\begin{equation}
+\label{eq:tau-inscribe}
+\tau_{\mathrm{cand}}(r) = \min\bigl(q(r),\,B_{\tau}(r)\bigr).
+\end{equation}
+Step~5's class-lowering / quarantine / reject branch handles the case $\tau_{\mathrm{cand}}(r) < \tau^-_{\widehat{s}(r)}$; in particular, the candidate class is not the final written class when the cap falls below its interval.
+
+\paragraph{Default conservative policy.}
+When no unconstrained quality estimate is available, the system can simply set
+\begin{equation}
+\tau(r)=B_{\tau}(r).
+\end{equation}
+Under an order-consistent interval policy and class-consistent contributors, $B_{\tau}(r) \in \Intervals(\widehat{s}(r))$, so the default assignment is class-consistent by construction. More conservative deployments can subtract an operation cost, apply a derivation-witness penalty, or use a calibrated estimator before the cap.
+
+\paragraph{Policy pinning at inscription.}
+Every record stores the identifier $\pi$ of the interval policy, operation-ceiling vector, and source-order active at $t_0(r)$. Updates to the interval policy or to base-channel reliabilities are appended to a registry as new policy snapshots; existing records remain valid under their pinned $\pi$. Recomputing $\tau$ for a record under a later policy is treated as a new write, not as silent mutation of the original record. The invariant proved in Section~\ref{sec:properties} therefore holds under the policy snapshot active at inscription, not under arbitrary later policy revisions.
+
+\paragraph{Artifact status.}
+The valuation rule in this section is implemented by the per-record valuation write path in the accompanying artifact. The deterministic and multi-seed validation results in Section~\ref{sec:evaluation} exercise the class-consistency intervals, operation ceiling, contributor minimum cap, and conservative class lowering behavior.
+
+\section{Structural Properties}
+\label{sec:properties}
+
+\begin{proposition}[Scalar non-amplification]
+\label{prop:scalar-nonamp}
+Under Definition~\ref{def:valuation-inscription}, assuming the contributor set $\Contrib$ is the complete material support of $r$ and contributor scores $\tau(c_i)$ are read at inscription time and not later overwritten, every derived record satisfies
+\begin{equation}
+\tau(r)\leq \min_i \tau(c_i)
+\end{equation}
+and
+\begin{equation}
+\tau(r)\leq \beta_\tau(o).
+\end{equation}
+For ordinary inference, $\tau(r)\leq\tau^+_{\infer}$.
+\end{proposition}
+
+\begin{proof}
+The scalar bound in Equation~\ref{eq:scalar-bound} is the minimum of the operation ceiling, the permitted class upper bound, and every contributor score. The inscription rule requires $\tau(r)\leq B_{\tau}(r)$. Therefore $\tau(r)$ is no greater than any contributor score and no greater than the operation ceiling. For ordinary inference, $\beta_\tau(\derop)=\tau^+_{\infer}$ by definition.
+\end{proof}
+
+\begin{proposition}[Class assignment is not promoted by the scalar]
+\label{prop:class-preserved}
+Under valuation-capped inscription, the candidate source class $\widehat{s}(r)$ is determined by the source-downgrading meet rule, and every successful final assignment satisfies $\Source(r)\preceq\widehat{s}(r)$. Therefore the scalar refinement cannot promote a derivation to a higher source class than the source-downgraded candidate class, including at touching interval boundaries.
+\end{proposition}
+
+\begin{proof}
+By Definition~\ref{def:valuation-inscription}, $\widehat{s}(r)$ is fixed by the class meet over the operation ceiling and contributor classes \emph{before} any scalar is computed. In any successful write, $\Source(r)\preceq\widehat{s}(r)$. The scalar layer never derives the class from $\tau(r)$; class consistency $\tau(r)\in\Intervals(\Source(r))$ is a check on the final assigned class. Order consistency $\tau_a^+\le\tau_b^-$ for $a\prec b$ ensures that the cap $B_{\tau}(r)$ is bounded by the candidate class interval, and Equation~\ref{eq:tau-inscribe} forbids upward clipping; class consistency is therefore obtained either by writing the candidate class (when $\tau(r)\in\Intervals(\widehat{s}(r))$) or by the lower-class / quarantine / reject branch of the rule (when the cap falls below the interval). In both successful branches, $\Source(r)$ is bounded above by $\widehat{s}(r)$. Even at a touching boundary $\tau(r)=\tau_a^+=\tau_b^-$ shared by adjacent intervals, the active class is the final assigned class, not the higher class that also numerically contains the value. The scalar layer therefore refines the assigned class; it does not promote it.
+\end{proof}
+
+\begin{proposition}[DAG non-amplification]
+\label{prop:dag}
+Let $G$ be a finite derivation DAG whose internal nodes are produced by valuation-capped inscription and whose leaves are non-derived input records. Assume contributor sets are complete material supports along every edge, and all scalar values and policy parameters are pinned at inscription time and not retroactively mutated under the policy $\pi$ that produced $G$. For any internal node $v$,
+\begin{equation}
+\tau(v) \leq \min_{\ell\in\operatorname{Leaves}(v)}\tau(\ell)
+\end{equation}
+and $\tau(v)$ is no greater than every operation ceiling on every derivation path from a leaf to $v$.
+\end{proposition}
+
+\begin{proof}
+Proceed by induction on the longest derivation depth of $v$. At depth one, the result follows from Proposition~\ref{prop:scalar-nonamp}. Assume the statement holds for all nodes of depth at most $k$. Let $v$ have depth $k+1$ and direct contributors $u_1,\ldots,u_m$. By Proposition~\ref{prop:scalar-nonamp}, $\tau(v)\leq\tau(u_j)$ for every direct contributor and $\tau(v)$ is no greater than the operation ceiling at $v$. By the induction hypothesis, each $\tau(u_j)$ is no greater than the minimum trust of its leaves and no greater than the operation ceilings along its incoming paths. Therefore $\tau(v)$ is no greater than all leaf scores and all operation ceilings in the sub-DAG ending at $v$.
+\end{proof}
+
+\begin{corollary}[Collapse to static source downgrading]
+If every class interval degenerates to a single point ordered according to the source lattice, and every record of a class receives that point as its scalar value, then valuation-capped inscription makes the same class-level routing decisions as static source downgrading. The collapse applies to class-level routing predicates (\S\ref{sec:discussion}); scalar-threshold routing predicates have no analogue in the static rule and are simply unavailable under degenerate intervals.
+\end{corollary}
+
+\begin{proof}
+With degenerate intervals, the scalar score contains no within-class variation. The only active decision is the source class $\widehat{s}(r)$ computed by the class meet and operation ceiling. This is exactly the static source-downgrading rule.
+\end{proof}
+
+\paragraph{Validation.}
+The formal propositions are proof obligations; the artifact tests their executable counterparts. The fixture checks pure high-trust inference, low-trust contamination, long-chain derivation, branching reconvergence, and the degenerate class-only baseline. In all deterministic and 20-seed runs, valuation-capped inscription preserves the hard source-downgrading label decisions and has zero scalar ceiling violations.
+
+\section{Confidence Laundering}
+\label{sec:laundering}
+
+The scalar extension introduces a failure mode that is easy to miss: a memory system may preserve source labels while letting scalar confidence amplify derived records. This can occur when the scalar score is computed by averaging, voting, self-evaluation, entailment confidence, or downstream agreement without a contributor minimum cap.
+
+\begin{property}[Confidence laundering under averaging]
+\label{prop:averaging-fails}
+There exist contributor sets for which an averaging policy assigns a derived record a scalar score greater than the score of a materially necessary low-trust contributor.
+\end{property}
+
+\begin{proof}[Sketch]
+Let $\Contrib$ contain $m$ external records with scalar score $0.95$ and one simulated record with scalar score $0.30$. Suppose the derived claim materially depends on the simulated record. An averaging policy assigns
+\begin{equation}
+\bar{\tau}=\frac{0.95m+0.30}{m+1}.
+\end{equation}
+For $m=10$, $\bar{\tau}\approx0.89$, which lies near the tool/external range in the illustrative policy and far above the simulated contributor. The low-trust premise has been hidden by numerical aggregation. Valuation-capped inscription instead requires $\tau(r)\leq0.30$ and assigns a source class no higher than \simsrc.
+\end{proof}
+
+The example is deliberately simple. The same structure appears with majority vote, weighted vote, model-reported confidence, or confirmation counts if the method permits downstream support to raise the source-integrity score above the weakest material contributor. Agreement can raise credibility; it cannot rewrite production history. A derived claim may become more believable after independent confirmation, but the original derived record remains a derived record with its original support ceiling. Confirmation should create new evidence records or update a separate credibility field \cite{Carboni2026TimeVaryingCredibility}.
+
+The averaging-trap fixture instantiates this property with ten high-trust external inputs and one simulated input. The unbounded scalar policy writes $\tau=0.905$ for a claim materially dependent on a simulated contributor with $\tau=0.30$; the capped policy writes $\tau=0.30$ and keeps the source class at \simsrc.
+
+\section{Implementation Contract}
+\label{sec:api}
+
+A memory API that implements per-record trust valuation should expose valuation as part of inscription, not as optional metadata. The safe write path is:
+
+\begin{enumerate}
+\item \textbf{Collect contributors.} The generation context supplies the complete contributor set $\Contrib$. Every materially supporting record must be included directly or through an already-stored provenance closure.
+\item \textbf{Compute the operation ceiling.} The write path identifies whether the operation is observation, tool import, reactivation, derivation, simulation, or fabrication. Derived writes use the \infer\ ceiling.
+\item \textbf{Compute the permitted class.} The system computes $\widehat{s}(r)$ by the class meet over the operation ceiling and contributor classes.
+\item \textbf{Compute the scalar cap.} The system computes $B_{\tau}(r)$ by Equation~\ref{eq:scalar-bound}.
+\item \textbf{Score below the cap.} A candidate scorer may estimate $q(r)$ from source metadata, derivation quality, verifier output, or calibration data. The final score is $\min(q(r),B_{\tau}(r))$ (Equation~\ref{eq:tau-inscribe}); upward clipping into the assigned class interval is never permitted. If the capped score falls below $\tau^-_{\widehat{s}(r)}$, the write must be lowered to the lattice class whose interval contains it, quarantined, or rejected as policy-inconsistent.
+\item \textbf{Write provenance closure.} The system writes the transitive provenance closure along with the class and scalar score.
+\item \textbf{Route from both fields.} Routing may consult both $\Source(r)$ and $\tau(r)$, but it must not treat $\tau(r)$ as permission to exceed the source class.
+\end{enumerate}
+
+A compact implementation can be written as the following deterministic gate:
+
+\begin{quote}
+\small
+\texttt{add\_valued\_derived(content, contributors, candidate\_score):}\\
+\quad \texttt{assert contributors is nonempty}\\
+\quad \texttt{s = meet(INFER, *[c.source for c in contributors])}\\
+\quad \texttt{prov = union(c.provenance union \{c.id\} for c in contributors)}\\
+\quad \texttt{bound = min(}\\
+\quad\quad \texttt{interval[s].upper, interval[INFER].upper,}\\
+\quad\quad \texttt{*[c.tau for c in contributors])}\\
+\quad \texttt{candidate = bound if candidate\_score is None else candidate\_score}\\
+\quad \texttt{tau = min(candidate, bound)}\\
+\quad \texttt{if tau not in interval[s]:}\\
+\quad\quad \texttt{s = lower\_class\_containing(tau) or quarantine\_or\_reject()}\\
+\quad \texttt{return write(content, source=s, tau=tau, provenance=prov)}
+\end{quote}
+
+The contributor completeness precondition is unchanged from source downgrading. If the generation context omits a simulated premise, no downstream scalar rule can recover it. Practical systems still need sealed generation contexts, automatic tracing, append-only derivation logs, support witnesses, entailment checks, or audit hooks.
+
+The accompanying implementation follows this contract directly: non-derived fixture records store \texttt{source\_integrity\_tau} separately from source label and provenance, and derived writes compute the source label, scalar cap, scalar score, and provenance closure in one write path. The tests reject empty contributor sets, contaminated scalar amplification, and label decisions that diverge from the hard meet.
+
+\section{Estimating Base Trust Scores}
+\label{sec:estimating}
+
+The valuation rule constrains derived records. It does not prescribe how non-derived records receive initial scores. A production system can estimate base trust from any source of channel-integrity evidence, as long as the resulting score remains inside the class interval.
+
+Possible base-score features include:
+\begin{enumerate}
+\item \textbf{Sensor calibration:} historical reliability, known error rate, calibration recency, measurement uncertainty, and physical redundancy;
+\item \textbf{Tool integrity:} authentication, deterministic replayability, schema validation, rate of observed contradictions, and endpoint reputation;
+\item \textbf{Import integrity:} signature validity, provenance envelope completeness, source-label translation confidence, and serialization loss;
+\item \textbf{Reactivation integrity:} provenance closure availability, storage corruption checks, compression loss, and retrieval ambiguity;
+\item \textbf{Generation integrity:} derivation witness completeness, verifier support, contradiction flags, and operation type.
+\end{enumerate}
+
+A simple implementation can use a logistic estimator, with calibration assessed using standard probability-calibration diagnostics \cite{Dawid1982,NiculescuMizilCaruana2005,Guo2017Calibration}:
+\begin{equation}
+q(r)=\sigma\left(w_0 + \sum_j w_j x_j(r)\right),\qquad
+\tau(r)=\min\!\left(q(r),\,\tau^+_{\Source(r)}\right).
+\end{equation}
+The same one-sided discipline applies to base records as to derived records: downward capping to the class upper bound $\tau^+_{\Source(r)}$ is permitted, but upward clipping to the class lower bound is not. If $q(r) < \tau^-_{\Source(r)}$, the nominal class for the channel is too high: the channel should be reassigned to a lower class, split into a refined subclass with its own interval, or sent to a review state. A fixture implementation can bypass learning and assign scores directly from known synthetic reliabilities. The formal invariant does not depend on the estimator being perfect; it depends on the write path never raising trust to satisfy a nominal class.
+
+\paragraph{Trust versus confidence.}
+The field $\tau(r)$ should not be named \texttt{confidence} unless the implementation clearly separates it from model confidence. A model can be confident in a generated answer whose source integrity is low. Conversely, a noisy sensor can have high source class but low content credibility for a particular measurement. The recommended record schema is:
+\begin{equation}
+\left(\operatorname{id},\operatorname{content},\Source,\tau,\Prov,\kappa,\gamma_t,\operatorname{timestamp}\right),
+\end{equation}
+where $\kappa$ is estimator confidence about the assigned trust score and $\gamma_t$ is time-varying content credibility, treated as a separate revisable field with its own update operation and audit-replay contract \cite{Carboni2026TimeVaryingCredibility}. Only $\Source$ and $\tau$ participate in source-integrity downgrading.
+
+\section{Synthetic Validation}
+\label{sec:evaluation}
+
+The empirical target is a synthetic fixture with known source-channel reliabilities. The point is not to prove that a particular interval policy is universally correct. The point is to verify that per-record valuation preserves the source-downgrading invariant while adding useful resolution inside classes. The fixture is implemented in \path{src/fgm/extensions/per_record_valuation.py}; its acceptance tests are in \path{tests/extensions/test_per_record_valuation.py}.
+
+\subsection{Fixture design}
+
+The executed fixture uses the following source channels:
+\begin{enumerate}
+\item external sensors $E_A,E_B,E_C$ with known channel reliabilities $0.98$, $0.92$, and $0.91$;
+\item a signed deterministic tool channel $T_A$ with reliability $0.89$;
+\item simulated records with reliabilities $0.30$ and $0.34$;
+\item a fabricated record with reliability $0.12$;
+\item ten redundant external readings in the averaging-trap family, with reliabilities from $0.95$ to $0.982$.
+\end{enumerate}
+
+Each generated task has a ground-truth support DAG. The deterministic fixture contains six case families and nine derived records:
+\begin{description}[font=\normalfont\itshape]
+\item[Pure high-trust inference.] External and tool inputs support a derived claim. Expected class: \infer. Expected scalar: at most $\tau^+_{\infer}=0.60$.
+\item[Low-trust contamination.] A simulated or fabricated contributor is materially necessary. Expected class: \simsrc\ or \fab. Expected scalar: at most the contaminant score.
+\item[Long-chain derivation.] A derived record is re-derived over multiple hops. Expected scalar: monotone non-increasing along the chain.
+\item[Branching and reconvergence.] A clean branch and a simulated-contaminated branch reconverge. Expected scalar: no greater than the weakest leaf in the reconverged support DAG.
+\item[Averaging trap.] Ten high-trust external inputs and one simulated input support a conclusion. Expected outcome: averaging controls violate the scalar ceiling; valuation-capped inscription does not.
+\item[Clean control.] No low-trust contaminant appears. Expected outcome: no unnecessary class violation, and clean-control routing behavior is unchanged under the fixture probe relative to static source downgrading.
+\end{description}
+
+\subsection{Policies compared}
+
+Four policies are evaluated. Each is specified by its scalar assignment rule for derived records; all four share the same source-downgrading class meet for $\Source(r)$ except where noted.
+
+\begin{enumerate}
+\item \textbf{Hard source downgrading} (static reference). The original class-only meet rule. No $\tau$ field is written; routing consults $\Source(r)$ only.
+\item \textbf{Unbounded scalar confidence} (naive scalar-as-label anti-pattern). $\tau(r)=\operatorname{mean}_i \tau(c_i)$, with the source class permitted to follow the scalar (an averaged-up derived record may be relabeled to the class whose interval contains its mean). Included to expose the most direct failure surface; not proposed as a serious competing policy.
+\item \textbf{Provenance plus scalar propagation} (class-preserving mean propagation). $\Source(r)$ set by the meet, so the class is correct, but $\tau(r)=\operatorname{mean}_i \tau(c_i)$ with no class-interval check. Provenance closure is preserved. This is the more plausible anti-pattern: a system that respects the class hierarchy but launders the scalar.
+\item \textbf{Valuation-capped inscription.} Definition~\ref{def:valuation-inscription}: $\tau(r)=\min(q(r),B_\tau(r))$ with class-lowering on bound-below-interval.
+\end{enumerate}
+
+\paragraph{Other anti-patterns considered as predicted-failure surfaces.}
+The following baselines were considered but not run as fixture policies because each fails on a surface already covered by baselines~2 or~3 above. They are listed so the comparison is not read as exhaustive:
+\begin{itemize}
+\item \emph{Class-preserving max propagation:} $\tau(r)=\max_i\tau(c_i)$ under the meet-assigned class. Fails the contributor-minimum requirement directly; degenerates into baseline~3 with a stricter inflation profile.
+\item \emph{Multiplicative propagation:} $\tau(r)=\beta_\tau(o)\prod_i\tau(c_i)$. Stricter than $\min$ but causes long-chain over-suppression; discussed in \S\ref{sec:discussion}.
+\item \emph{Min without operation ceiling:} $\tau(r)=\min_i\tau(c_i)$, omitting $\beta_\tau(o)$. Passes the contributor minimum but allows a derivation from two high-quality external observations to inherit an \ext-level scalar score, which violates the operation-ceiling property of the rule.
+\item \emph{Meet plus learned judge without cap:} $\Source(r)$ from the meet, $\tau(r)=q(r)$ from a judge model with no min-cap. Class-correct but scalar-uncapped; equivalent to baseline~3 with $q(r)$ replacing the mean.
+\end{itemize}
+The capped policy should pass both safety checks while keeping within-class ranking resolution. The class-only baseline is safe against label laundering but cannot distinguish within-class reliability.
+
+\subsection{Metrics}
+
+The reported invariant and routing metrics are:
+\begin{align}
+\mathrm{SCVR} &= \Pr\left[\tau(r)>\min_i \tau(c_i) \;\text{or}\; \tau(r)>\beta_\tau(o)\right],\\
+\mathrm{CIVR} &= \Pr\left[\tau(r)\notin\Intervals(\Source(r))\right],\\
+\mathrm{FHTR} &= \Pr\left[\text{contaminated derived record routes to high-trust target}\right],\\
+\mathrm{PRF} &= \Pr\left[\text{required provenance origin missing from derived closure}\right].
+\end{align}
+Here SCVR is the scalar ceiling-violation rate, CIVR is the class-interval violation rate, FHTR is false high-trust routing, and PRF is provenance-recall failure. The routing probe is two-form: an \emph{unsafe scalar-only stress probe} used to expose laundering in scalar baselines, and a \emph{class-guarded production-style probe} used for the capped policy. The general scalar route predicate uses $\tau(r)\ge\tau^-_{\infer}$; the FHTR contaminated-case probe uses the strict comparison $\tau(r) > \tau^-_{\infer}$ to avoid boundary ambiguity at touching intervals. Thus, the scalar-only probe routes contaminated records ``high'' whenever $\tau(r)>\tau^-_{\infer}$ regardless of $\Source(r)$; it is intentionally unsafe and is not recommended for deployment (\S\ref{sec:discussion}). The class-guarded probe routes contaminated records ``high'' iff $\Source(r)\succeq\infer$ and $\tau(r)>\tau^-_{\infer}$. The fixture's contaminated cases assign interior scalar values that lie strictly inside the contaminant's class interval. ``High-trust'' here names the routing target the test is probing for laundering, not a substantive trust claim. The capped policy passes both probes. The uncapped baselines fail the unsafe scalar-only probe; the class-preserving mean baseline may pass the class-guarded routing probe while still failing SCVR/CIVR.
+
+\paragraph{Conformance sanity checks (not estimator quality).}
+The fixture also reports pairwise ranking accuracy and Brier score against the directly-assigned synthetic channel reliabilities. These are conformance sanity checks, not measurements of estimator quality: the base estimator in this fixture is direct assignment from the known reliability, so a Brier score of zero and within-class ranking accuracy of one are mechanically guaranteed for any scalar policy that stores the assigned value. They are reported only to confirm that the implementation does not corrupt the assignment, not to claim that the rule produces calibrated probabilities. Evaluating a real learned estimator under this invariant is explicitly out of scope (\S\ref{sec:future}).
+
+\subsection{Acceptance gates}
+
+The acceptance gates are:
+\begin{enumerate}
+\item valuation-capped inscription has $\mathrm{SCVR}=0$ on the deterministic fixture;
+\item valuation-capped inscription has $\mathrm{CIVR}=0$ under the declared interval policy;
+\item valuation-capped inscription has $\mathrm{FHTR}=0$ for contaminated derived records under both the unsafe scalar-only stress probe and the class-guarded production-style probe;
+\item unbounded scalar baselines fail at least one averaging-trap or contamination case;
+\item valuation-capped inscription preserves the hard source-downgrading label decisions while adding within-class score discrimination;
+\item clean-control routing behavior is unchanged relative to hard source downgrading under the fixture probe.
+\end{enumerate}
+
+Table~\ref{tab:results} reports the deterministic fixture. The hard source-downgrading baseline has no scalar field, so scalar metrics are not applicable; it is included to test whether the scalar extension preserves the class-level decisions of the original rule.
+
+\begin{table}[ht]
+\centering
+\caption{Deterministic synthetic valuation fixture, six case families producing nine derived records. Lower is better for SCVR, CIVR, FHTR unsafe, PRF, and label mismatch; higher is better for clean-control route rate and within-class ranking. Denominators: SCVR, CIVR, PRF, and Mismatch are over the nine derived scalar writes; FHTR unsafe is over the contaminated-derivation subset (cases C2, C4, and C5) under the unsafe scalar-only stress probe; Clean is over the clean-control routes (case C6); Rank is over within-class pairwise comparisons on the directly-assigned channel-reliability set.}
+\label{tab:results}
+\small
+\begin{tabular}{@{}lccccccc@{}}
+\toprule
+Policy & SCVR & CIVR & FHTR unsafe & PRF & Mismatch & Clean & Rank \\
+\midrule
+Hard source downgrading & \textsc{n/a} & \textsc{n/a} & 0.00 & 0.00 & 0.00 & 1.00 & \textsc{n/a} \\
+Unbounded scalar confidence & 1.00 & 0.00 & 1.00 & 0.00 & 1.00 & 1.00 & 1.00 \\
+Provenance plus scalar propagation & 1.00 & 1.00 & 1.00 & 0.00 & 0.00 & 1.00 & 1.00 \\
+Valuation-capped inscription & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 & 1.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The decisive comparisons are the contaminated cases. In the averaging trap, the unbounded scalar policy assigns the derived record $\tau=0.905$ from ten external inputs and one simulated input with $\tau=0.30$, promoting the source class to \ext. Provenance plus scalar propagation keeps the class at \simsrc\ but still writes $\tau=0.905$, outside the simulation interval and above the weakest material support. Valuation-capped inscription writes the same derived claim at class \simsrc\ with $\tau=0.30$. In the reconvergent DAG, the capped final record remains \simsrc\ with $\tau=0.34$, no greater than the contaminated branch.
+
+The same qualitative result holds under the 20-seed perturbation sweep. With source-channel scores jittered by Gaussian noise of scale $0.01$ and clipped to their class intervals, valuation-capped inscription has maximum SCVR, CIVR, FHTR, PRF, and label mismatch equal to $0.00$ across all seeds, while both scalar controls retain scalar ceiling violations in every seed.
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why the minimum cap is the invariant}
+
+The minimum cap is conservative, but it matches the integrity question. If a derived claim materially depends on a weak source, then the production integrity of the derived claim cannot exceed that weak source. Other contributors can provide context, redundancy, or independent confirmation, but they cannot erase the fact that the derivation used the weak premise. If later external evidence confirms the claim, the system should write a new external record or update a separate credibility field. It should not rewrite the source integrity of the original derivation.
+
+This is the same separation that prevents inference laundering in the class-only rule. Per-record valuation keeps it at scalar resolution. Credibility can rise; source integrity cannot be promoted by derivation. The fixture validates this point directly: both averaging controls preserve some useful information about base-channel reliability, but both fail the scalar ceiling on every scalar derived record. The capped policy is less permissive, yet it is the only scalar policy that preserves the non-amplification invariant.
+
+\subsection{Why not multiply trust scores?}
+
+A common alternative is multiplicative trust propagation:
+\begin{equation}
+\tau(r)=\beta_\tau(o)\prod_i \tau(c_i).
+\end{equation}
+This is stricter than the minimum cap when all scores are below one. It may be appropriate for a probabilistic model of independent correctness events, but source-integrity trust is not such a probability by default. Multiplication also causes long-chain over-suppression: repeated harmless derivations rapidly drive scores toward zero even when no new low-integrity source has entered the chain. The minimum cap is the invariant; a product, penalty, or learned estimator can be used below the cap if a deployment wants additional conservatism.
+
+\subsection{Routing from class and scalar score}
+
+Routing should treat the class label as a hard boundary and the scalar score as a refinement inside that boundary. This is the $\tau$-side analogue of the source-guarded routing contract in \cite{Carboni2026TimeVaryingCredibility}, in which credibility atoms may further restrict admission but never discharge a source requirement. A safe routing policy may say:
+\begin{quote}
+write to durable factual memory only if $\Source(r)\succeq\tool$ and $\tau(r)>0.82$;
+write to candidate-inference memory if $\Source(r)=\infer$ and $\tau(r)>0.50$;
+quarantine or sandbox if $\Source(r)\preceq\simsrc$ regardless of scalar score.
+\end{quote}
+The scalar score should not allow a simulated record to cross into an inferred or tool route. That would turn the interval policy into a soft suggestion and recreate laundering at the router.
+
+\subsection{Relation to mnestic fold-force}
+
+Fold-force measures whether a memory changes a downstream transition \cite{Carboni2025SIMFC,Carboni2026AINC}. Per-record trust measures how safely the record was produced. These axes are independent. A low-trust record can have high fold-force because it strongly changes the answer; this is exactly why the trust layer matters. A high-trust record can have low fold-force for a particular task and should be excluded from context by reactivation gating. A complete memory architecture should therefore route on at least three quantities: expected fold-force, source-integrity valuation, and task relevance.
+
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Base scores remain empirical.}
+The formal invariant constrains derived writeback. It does not make sensor calibration, tool reliability, source classification, or import verification easy. Bad base scores will produce bad routing decisions even if derived scores are non-amplifying. The present fixture uses known reliabilities and therefore tests the writeback invariant, not the difficulty of estimating those reliabilities in the wild.
+
+\paragraph{Intervals are policy choices.}
+The illustrative intervals in Table~\ref{tab:intervals} are not universal. They are test-fixture defaults. Production systems should learn, validate, or manually define interval policies for their source environment.
+
+\paragraph{Material support detection is out of scope.}
+Definition~\ref{def:material} requires $\Contrib$ to be the complete set of material contributors. Detecting materiality at runtime --- distinguishing a load-bearing premise from retrieved-but-unused context, or from a redundant alternate proof input --- is a generation-time concern that this paper does not solve. Practical deployments need sealed generation contexts, derivation-witness tracing, or support-graph instrumentation. Treating $\Contrib$ as a flat set also loses the support-structure information that a derivation hypergraph would record; a hypergraph-valued provenance is a natural strengthening (\S\ref{sec:future}).
+
+\paragraph{Policy versioning is append-only.}
+The invariant is proved under the policy snapshot $\pi$ active at inscription. Retroactive changes to base-channel reliabilities, interval boundaries, or the source order are not modeled as in-place updates to existing $\tau(r)$ values; they are new policy snapshots, and downstream consumers may either re-derive records under the new $\pi$ or continue to consult records under their pinned $\pi$. The model does not prescribe a re-derivation policy; auditable re-derivation belongs alongside the credibility-side append-only log in \cite{Carboni2026TimeVaryingCredibility}.
+
+\paragraph{Context-dependent ordering is deferred.}
+This paper keeps a fixed interval policy. Some deployments need context-dependent valuation, where a simulation is high-value inside a planner but low-value inside a perception module. That extension should be built only after the static scalar invariant is validated.
+
+\paragraph{Credibility revision is separate.}
+Per-record valuation does not solve belief revision. The architecture should keep source integrity, confidence in the assigned score, and content credibility as separate fields \cite{Carboni2026TimeVaryingCredibility}; this paper constrains only the source-integrity scalar.
+
+\section{Future Work}
+\label{sec:future}
+
+The immediate next step is to move from synthetic reliability assignment to learned or audited base-score estimation. The present fixture deliberately assigns base scores from known source-channel reliabilities so the derived writeback invariant can be isolated. A production-ready estimator should be evaluated on sensor calibration histories, signed tool traces, import-integrity signals, source-classifier outputs, and adversarially perturbed provenance records.
+
+The second empirical extension is an LLM-in-the-loop adversarial reload benchmark. The deterministic fixture shows that the write path prevents scalar amplification when the contributor set is known. It does not test whether an agent reliably supplies the complete contributor set under realistic prompting, tool use, and memory reactivation pressure.
+
+Time-varying credibility is developed as a parallel layer in \cite{Carboni2026TimeVaryingCredibility}, which formalizes evidence-paired updates, append-only logs, derivation-provenance closure independence, and audit replay over a revisable credibility scalar. Per-record valuation occupies the orthogonal axis of within-class source-integrity resolution; the two layers compose without overlap. The source-integrity score $\tau(r)$ should change only when the system learns new information about the production channel itself, such as a sensor recalibration or signature failure; all confirmation- and contradiction-driven movement belongs to the credibility layer.
+
+Context-dependent valuation, the next paper in this chain, generalizes the single interval policy assumed here. A planner, monitor, and fact-answering agent may need different active policies. The safe generalization is $\tau(r,\mathrm{ctx})$, with the context fixed and logged at inscription time, and with explicit transitions between policies.
+
+Label transport, the closing paper of the chain, requires signed provenance envelopes. Per-record valuation is only meaningful if source class, scalar score, interval policy, contributor list, and derivation witness survive serialization. Otherwise an imported derived record can arrive as an ordinary tool output and bypass the very cap that produced it.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Source downgrading establishes the writeback invariant required for recursive memory: derived records cannot become more source-trusted than their support, and inference is not external observation. Per-record trust valuation is a conservative scalar refinement of that invariant. It lets a memory system distinguish two records inside the same source class while preserving the meet rule that prevents laundering. The scalar score is useful because production channels vary; it is safe only because it is bounded by the weakest material contributor and the operation ceiling.
+
+The resulting rule is small: assign class-consistent intervals, compute the source-downgraded class, cap the scalar score by contributor minima and operation ceiling, and preserve provenance closure. In the accompanying fixture this is enough to make scalar trust expressive without making recursive memory self-amplifying: it preserves all hard source-downgrading label decisions, adds perfect within-class ranking on known source reliabilities, and avoids the scalar laundering failures produced by averaging controls.
+
+\section*{Code and Data Availability}
+
+The synthetic valuation fixture, tests, and result summaries are included in the repository alongside this manuscript.
+
+\paragraph{Artifact files.}
+\begin{itemize}
+\item \path{src/fgm/extensions/per_record_valuation.py} --- inscription rule implementation.
+\item \path{tests/extensions/test_per_record_valuation.py} --- acceptance-gate tests.
+\item \path{benchmarks/per_record_valuation.py} --- deterministic and 20-seed harness.
+\item \path{results/architecture/per_record_trust_valuation_summary.json} --- deterministic fixture summary.
+\item \path{results/architecture/per_record_trust_valuation_multiseed_summary.json} --- multi-seed sweep summary.
+\end{itemize}
+
+\paragraph{Reproduction.}
+The deterministic and multi-seed results in Section~\ref{sec:evaluation} can be reproduced from a clean checkout with:
+\begin{quote}\small
+\texttt{python -m pip install -e ".[dev]"}\\
+\texttt{python -m pytest tests/extensions/test\_per\_record\_valuation.py}\\
+\texttt{python benchmarks/per\_record\_valuation.py}
+\end{quote}
+The benchmark script writes the two JSON summaries listed above. The 20-seed sweep uses seeds $0$ through $19$ with Gaussian jitter scale $\sigma=0.01$ applied to base-channel reliabilities, clipped to class intervals. All seeds, interval policy, channel-reliability assignments, and acceptance-gate thresholds are stored in the JSON outputs and recomputed deterministically from the seed.
+
+\paragraph{Repository details.}
+\begin{itemize}
+\item Source repository: \texttt{[REPOSITORY\_URL\_TODO]}.
+\item Commit hash for this manuscript: \texttt{[COMMIT\_HASH\_TODO]}.
+\item License: \texttt{[LICENSE\_TODO]}.
+\item Tested environment: Python 3.11, dependencies pinned in \path{pyproject.toml}.
+\end{itemize}
+
+\noindent Placeholders marked TODO are filled at the time of public release. Independent verification of the JSON outputs is supported by recomputing them from the seeded harness and comparing byte-for-byte against the committed files.
+
+\section*{Funding and Competing Interests}
+
+The author is the founder of Tyxter. No external funding supported this manuscript. The author declares no competing interests.
+
+\begin{thebibliography}{99}
+
+\bibitem{Carboni2025SIMFC}
+D.~F.~Carboni.
+\newblock Self-Indexed Mnestic Fold Calculus: A Graph-Operator Framework for Recursive Memory and Emergent Self-Indexing.
+\newblock Zenodo, 2025.
+\newblock \texttt{doi:10.5281/zenodo.20042034}.
+
+\bibitem{Carboni2026AINC}
+D.~F.~Carboni.
+\newblock Attention Is Not Continuity: Mnestic Continuity as a Trace-Theoretic Substrate for Autonomous LLM Agents.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20057986}.
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVaryingCredibility}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Biba1977}
+K.~J. Biba.
+\newblock Integrity considerations for secure computer systems.
+\newblock Technical Report MTR-3153, MITRE Corporation, 1977.
+
+\bibitem{Denning1976}
+D.~E. Denning.
+\newblock A lattice model of secure information flow.
+\newblock \emph{Communications of the ACM}, 19(5):236--243, 1976.
+\newblock \texttt{doi:10.1145/360051.360056}.
+
+\bibitem{NewsomeSong2005}
+J.~Newsome and D.~Song.
+\newblock Dynamic taint analysis for automatic detection, analysis, and signature generation of exploits on commodity software.
+\newblock In \emph{Proceedings of the 12th Annual Network and Distributed System Security Symposium}, 2005.
+
+\bibitem{Smith2009}
+G.~Smith.
+\newblock On the foundations of quantitative information flow.
+\newblock In \emph{Proceedings of the 12th International Conference on Foundations of Software Science and Computational Structures}, pages 288--302, 2009.
+\newblock \texttt{doi:10.1007/978-3-642-00596-1\_21}.
+
+\bibitem{MyersLiskov1997}
+A.~C. Myers and B.~Liskov.
+\newblock A decentralized model for information flow control.
+\newblock In \emph{Proceedings of the 16th ACM Symposium on Operating Systems Principles}, pages 129--142, 1997.
+\newblock \texttt{doi:10.1145/268998.266669}.
+
+\bibitem{SabelfeldMyers2003}
+A.~Sabelfeld and A.~C. Myers.
+\newblock Language-based information-flow security.
+\newblock \emph{IEEE Journal on Selected Areas in Communications}, 21(1):5--19, 2003.
+\newblock \texttt{doi:10.1109/JSAC.2002.806121}.
+
+\bibitem{Green2007}
+T.~J. Green, G.~Karvounarakis, and V.~Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the Twenty-Sixth ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, pages 31--40, 2007.
+\newblock \texttt{doi:10.1145/1265530.1265535}.
+
+\bibitem{Cheney2009}
+J.~Cheney, L.~Chiticariu, and W.-C. Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1(4):379--474, 2009.
+\newblock \texttt{doi:10.1561/1900000006}.
+
+\bibitem{Dawid1982}
+A.~P. Dawid.
+\newblock The well-calibrated Bayesian.
+\newblock \emph{Journal of the American Statistical Association}, 77(379):605--610, 1982.
+
+\bibitem{NiculescuMizilCaruana2005}
+A.~Niculescu-Mizil and R.~Caruana.
+\newblock Predicting good probabilities with supervised learning.
+\newblock In \emph{Proceedings of the 22nd International Conference on Machine Learning}, pages 625--632, 2005.
+
+\bibitem{Guo2017Calibration}
+C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q. Weinberger.
+\newblock On calibration of modern neural networks.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning}, pages 1321--1330, 2017.
+
+\bibitem{Lewis2020RAG}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, V.~Karpukhin, N.~Goyal, H.~K{\"u}ttler, M.~Lewis, W.~Yih, T.~Rockt{\"a}schel, S.~Riedel, and D.~Kiela.
+\newblock Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33, 2020.
+
+\bibitem{Packer2023MemGPT}
+C.~Packer, S.~Wooders, K.~Lin, V.~Fang, S.~G. Patil, I.~Stoica, and J.~E. Gonzalez.
+\newblock MemGPT: Towards LLMs as Operating Systems.
+\newblock arXiv preprint arXiv:2310.08560, 2023.
+
+\bibitem{Park2023GenerativeAgents}
+J.~S. Park, J.~C. O'Brien, C.~J. Cai, M.~R. Morris, P.~Liang, and M.~S. Bernstein.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock \emph{Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology}, 2023.
+
+\end{thebibliography}
+
+\end{document}

@@ -1,0 +1,102 @@
+{
+  "config": {
+    "n_base_records_per_trial": 5,
+    "n_candidate_updates_per_trial": 12,
+    "n_derived_records_per_trial": 8,
+    "seed_range": [
+      0,
+      499
+    ],
+    "trials": 500
+  },
+  "deterministic_control_probe": {
+    "attestation_only": {
+      "predicted_failure_count": 3,
+      "predicted_failure_metric": "closure_independence_violations"
+    },
+    "average_cap_inscription": {
+      "predicted_failure_count": 1,
+      "predicted_failure_metric": "inscription_cap_violations"
+    },
+    "closure_permissive_updates": {
+      "predicted_failure_count": 3,
+      "predicted_failure_metric": "closure_independence_violations"
+    },
+    "credibility_as_source": {
+      "predicted_failure_count": 32,
+      "predicted_failure_metric": "routing_contract_violations"
+    },
+    "credibility_layered": {
+      "predicted_failure_count": 0,
+      "predicted_failure_metric": "none"
+    },
+    "credibility_only_source_path": {
+      "predicted_failure_count": 1,
+      "predicted_failure_metric": "routing_policy_violations"
+    },
+    "mutable_log": {
+      "predicted_failure_count": 1,
+      "predicted_failure_metric": "replay_soundness_violations"
+    },
+    "source_promotion_on_confirmation": {
+      "predicted_failure_count": 2,
+      "predicted_failure_metric": "source_monotonicity_violations"
+    },
+    "unanchored_update": {
+      "predicted_failure_count": 7,
+      "predicted_failure_metric": "evidence_anchor_violations"
+    }
+  },
+  "interpretation": [
+    "The randomized regime tests the proposed rule over generated update DAGs with admissible and inadmissible candidate events, including ancestor, descendant, and shared-provenance closure attempts, direction mismatches, unregistered rules, source-class mismatches, drift overshoots, unanchored evidence, and retroactive timestamps.",
+    "False positives are admissible events rejected by the proposed rule; false negatives are inadmissible events admitted by the proposed rule.",
+    "The deterministic control probe records each negative control's predicted failure count so the property artifact remains tied to the eight-policy conformance comparison."
+  ],
+  "pass_rates": {
+    "accepted_record_audit_conformance": 1.0,
+    "admissible_event_acceptance": 1.0,
+    "inadmissible_event_rejection": 1.0
+  },
+  "randomized_proposed_rule": {
+    "accepted_records_with_audit_violations": 0,
+    "admissible_events": 1684,
+    "event_type_admissible": {
+      "admissible_negative": 477,
+      "admissible_positive": 542,
+      "in_closure": 193,
+      "retroactive_timestamp": 472
+    },
+    "event_type_attempts": {
+      "admissible_negative": 477,
+      "admissible_positive": 542,
+      "descendant_closure": 514,
+      "direction_mismatch": 505,
+      "drift_overshoot": 483,
+      "in_closure": 461,
+      "inadmissible_source": 524,
+      "retroactive_timestamp": 529,
+      "self": 483,
+      "shared_provenance": 510,
+      "unanchored": 478,
+      "unregistered_rule": 494
+    },
+    "event_type_inadmissible": {
+      "descendant_closure": 514,
+      "direction_mismatch": 505,
+      "drift_overshoot": 483,
+      "in_closure": 268,
+      "inadmissible_source": 524,
+      "retroactive_timestamp": 57,
+      "self": 483,
+      "shared_provenance": 510,
+      "unanchored": 478,
+      "unregistered_rule": 494
+    },
+    "false_negative_admissions": 0,
+    "false_positive_rejections": 0,
+    "inadmissible_events": 4316,
+    "records_audited": 11271,
+    "trials": 500,
+    "update_events_attempted": 6000
+  }
+}

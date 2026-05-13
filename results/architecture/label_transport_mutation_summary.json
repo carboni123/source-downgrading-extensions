@@ -1,0 +1,70 @@
+{
+  "detection_rate": 1.0,
+  "mutants": [
+    {
+      "case_id": "label_promotion_tamper",
+      "detected": true,
+      "expected_failed_field": "signature_ok",
+      "mutant_accepted": true,
+      "mutant_id": "signature_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "signature"
+    },
+    {
+      "case_id": "issuer_ceiling_cap",
+      "detected": true,
+      "expected_failed_field": "issuer_ceiling_ok",
+      "mutant_accepted": true,
+      "mutant_id": "issuer_ceiling_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "issuer_ceiling"
+    },
+    {
+      "case_id": "scalar_ceiling_cap",
+      "detected": true,
+      "expected_failed_field": "scalar_bound_ok",
+      "mutant_accepted": true,
+      "mutant_id": "scalar_bound_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "scalar_bound"
+    },
+    {
+      "case_id": "scalar_lowering_class_repair",
+      "detected": true,
+      "expected_failed_field": "class_interval_ok",
+      "mutant_accepted": true,
+      "mutant_id": "class_interval_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "class_interval"
+    },
+    {
+      "case_id": "unsafe_translation",
+      "detected": true,
+      "expected_failed_field": "translation_nonamplifying_ok",
+      "mutant_accepted": true,
+      "mutant_id": "translation_nonamplifying_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "translation_nonamplifying"
+    },
+    {
+      "case_id": "valid_import",
+      "detected": true,
+      "expected_failed_field": "provenance_witness_ok",
+      "mutant_accepted": true,
+      "mutant_id": "provenance_witness_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "provenance_witness"
+    },
+    {
+      "case_id": "valid_import",
+      "detected": true,
+      "expected_failed_field": "replay_uniqueness_ok",
+      "mutant_accepted": true,
+      "mutant_id": "replay_uniqueness_ok_removed",
+      "strict_accepted": false,
+      "strict_reason": "replay_uniqueness"
+    }
+  ],
+  "mutants_detected": 7,
+  "mutants_total": 7
+}

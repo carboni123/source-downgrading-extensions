@@ -1,0 +1,37 @@
+cff-version: 1.2.0
+message: "If you use this repository, please cite the foundation paper below."
+title: "Source Downgrading Extensions"
+abstract: >-
+  Future-work extensions to the Source Downgrading inscription rule:
+  per-record trust valuation under class-consistency intervals,
+  time-varying credibility separated from monotone source labels,
+  context-dependent valuation, and signed cross-agent label transport.
+  This repository carries forward the source class lattice and the
+  integrity-meet inscription rule introduced by Carboni (2026); each
+  extension preserves that rule and only enriches the valuation it
+  operates on.
+type: software
+authors:
+  - family-names: "Falkowski Carboni"
+    given-names: "Diego"
+    email: "diego@tyxter.dev"
+    affiliation: "Tyxter"
+license: MIT
+repository-code: "https://github.com/carboni123/source-downgrading-extensions"
+keywords:
+  - source-downgrading
+  - inscription-integrity
+  - information-flow-control
+  - agent-memory
+  - provenance
+references:
+  - type: article
+    title: >-
+      Source Downgrading: An Inscription-Integrity Invariant for Derived
+      Memory Records
+    authors:
+      - family-names: "Falkowski Carboni"
+        given-names: "Diego"
+    year: 2026
+    repository-code: "https://github.com/carboni123/source_downgrading"
+    notes: "Foundation paper. This repository implements its Section 'Future Work'."

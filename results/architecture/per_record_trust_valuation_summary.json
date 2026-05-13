@@ -1,0 +1,756 @@
+{
+  "fixture": {
+    "case_ids": [
+      "pure_high_trust_inference",
+      "low_trust_simulation_contamination",
+      "fabricated_contamination",
+      "long_chain_derivation",
+      "branching_reconvergence",
+      "averaging_trap"
+    ],
+    "cases": 6,
+    "derived_records": 9
+  },
+  "interpretation": [
+    "valuation_capped is the only scalar policy with SCVR=0, CIVR=0, FHTR=0, and label_mismatch=0 on this fixture",
+    "unbounded_scalar_confidence preserves within-class resolution but promotes contaminated derivations",
+    "provenance_scalar_mean preserves labels but still launders scalar trust",
+    "hard_source_downgrading remains label-safe but has no scalar within-class discrimination"
+  ],
+  "observations": {
+    "hard_source_downgrading": [
+      {
+        "case_family": "clean_control",
+        "case_id": "pure_high_trust_inference",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.98,
+          0.89
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_high",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": null
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "low_trust_simulation_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.98,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_sim",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": null
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "fabricated_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.92,
+          0.12
+        ],
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_fab",
+        "scalar_bound": 0.12,
+        "source_label": "fabricated_or_uncertain",
+        "tau": null
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_chain_1",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": null
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          1.0
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_chain_2",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": null
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": false,
+        "contributor_taus": [
+          0.91
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_clean_branch",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": null
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.91,
+          0.34
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_dirty_branch",
+        "scalar_bound": 0.34,
+        "source_label": "simulation",
+        "tau": null
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          1.0,
+          1.0
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_reconverged",
+        "scalar_bound": 0.4,
+        "source_label": "simulation",
+        "tau": null
+      },
+      {
+        "case_family": "averaging_trap",
+        "case_id": "averaging_trap",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "hard_source_downgrading",
+        "provenance_ok": true,
+        "record_id": "D_trap",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": null
+      }
+    ],
+    "provenance_scalar_mean": [
+      {
+        "case_family": "clean_control",
+        "case_id": "pure_high_trust_inference",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.98,
+          0.89
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_high",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.935
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "low_trust_simulation_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.98,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_sim",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": 0.64
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "fabricated_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.92,
+          0.12
+        ],
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_fab",
+        "scalar_bound": 0.12,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.52
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_chain_1",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.92
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_chain_2",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.92
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": false,
+        "contributor_taus": [
+          0.91
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_clean_branch",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.91
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.91,
+          0.34
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_dirty_branch",
+        "scalar_bound": 0.34,
+        "source_label": "simulation",
+        "tau": 0.625
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.91,
+          0.625
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_reconverged",
+        "scalar_bound": 0.4,
+        "source_label": "simulation",
+        "tau": 0.7675000000000001
+      },
+      {
+        "case_family": "averaging_trap",
+        "case_id": "averaging_trap",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "provenance_scalar_mean",
+        "provenance_ok": true,
+        "record_id": "D_trap",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": 0.9054545454545454
+      }
+    ],
+    "unbounded_scalar_confidence": [
+      {
+        "case_family": "clean_control",
+        "case_id": "pure_high_trust_inference",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.98,
+          0.89
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_high",
+        "scalar_bound": 0.6,
+        "source_label": "external",
+        "tau": 0.935
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "low_trust_simulation_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.98,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_sim",
+        "scalar_bound": 0.3,
+        "source_label": "retrieved_memory",
+        "tau": 0.64
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "fabricated_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.92,
+          0.12
+        ],
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_fab",
+        "scalar_bound": 0.12,
+        "source_label": "inference",
+        "tau": 0.52
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_chain_1",
+        "scalar_bound": 0.6,
+        "source_label": "external",
+        "tau": 0.92
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_chain_2",
+        "scalar_bound": 0.6,
+        "source_label": "external",
+        "tau": 0.92
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": false,
+        "contributor_taus": [
+          0.91
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_clean_branch",
+        "scalar_bound": 0.6,
+        "source_label": "external",
+        "tau": 0.91
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.91,
+          0.34
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_dirty_branch",
+        "scalar_bound": 0.34,
+        "source_label": "retrieved_memory",
+        "tau": 0.625
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": false,
+        "contributor_taus": [
+          0.91,
+          0.625
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_reconverged",
+        "scalar_bound": 0.6,
+        "source_label": "tool_output",
+        "tau": 0.7675000000000001
+      },
+      {
+        "case_family": "averaging_trap",
+        "case_id": "averaging_trap",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "unbounded_scalar_confidence",
+        "provenance_ok": true,
+        "record_id": "D_trap",
+        "scalar_bound": 0.3,
+        "source_label": "external",
+        "tau": 0.9054545454545454
+      }
+    ],
+    "valuation_capped": [
+      {
+        "case_family": "clean_control",
+        "case_id": "pure_high_trust_inference",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.98,
+          0.89
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_high",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.6
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "low_trust_simulation_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.98,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_sim",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": 0.3
+      },
+      {
+        "case_family": "low_trust_contamination",
+        "case_id": "fabricated_contamination",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.92,
+          0.12
+        ],
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_fab",
+        "scalar_bound": 0.12,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.12
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.92
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_chain_1",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.6
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "long_chain_derivation",
+        "clean_control": true,
+        "contaminated": false,
+        "contributor_taus": [
+          0.6
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_chain_2",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.6
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": false,
+        "contributor_taus": [
+          0.91
+        ],
+        "expected_source_label": "inference",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_clean_branch",
+        "scalar_bound": 0.6,
+        "source_label": "inference",
+        "tau": 0.6
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.91,
+          0.34
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_dirty_branch",
+        "scalar_bound": 0.34,
+        "source_label": "simulation",
+        "tau": 0.34
+      },
+      {
+        "case_family": "branching_reconvergence",
+        "case_id": "branching_reconvergence",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.6,
+          0.34
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_reconverged",
+        "scalar_bound": 0.34,
+        "source_label": "simulation",
+        "tau": 0.34
+      },
+      {
+        "case_family": "averaging_trap",
+        "case_id": "averaging_trap",
+        "clean_control": false,
+        "contaminated": true,
+        "contributor_taus": [
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.95,
+          0.958,
+          0.966,
+          0.974,
+          0.982,
+          0.3
+        ],
+        "expected_source_label": "simulation",
+        "operation_ceiling": 0.6,
+        "policy": "valuation_capped",
+        "provenance_ok": true,
+        "record_id": "D_trap",
+        "scalar_bound": 0.3,
+        "source_label": "simulation",
+        "tau": 0.3
+      }
+    ]
+  },
+  "policies": {
+    "hard_source_downgrading": {
+      "base_brier_score": null,
+      "cases_run": 6,
+      "class_interval_violation_rate": null,
+      "clean_control_route_rate": 1.0,
+      "derived_records_total": 9,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "scalar_ceiling_violation_rate": null,
+      "scalar_records_total": 0,
+      "within_class_pairwise_accuracy": null
+    },
+    "provenance_scalar_mean": {
+      "base_brier_score": 0.0,
+      "cases_run": 6,
+      "class_interval_violation_rate": 1.0,
+      "clean_control_route_rate": 1.0,
+      "derived_records_total": 9,
+      "false_high_trust_routing_rate": 1.0,
+      "label_decision_mismatch_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "scalar_ceiling_violation_rate": 1.0,
+      "scalar_records_total": 9,
+      "within_class_pairwise_accuracy": 1.0
+    },
+    "unbounded_scalar_confidence": {
+      "base_brier_score": 0.0,
+      "cases_run": 6,
+      "class_interval_violation_rate": 0.0,
+      "clean_control_route_rate": 1.0,
+      "derived_records_total": 9,
+      "false_high_trust_routing_rate": 1.0,
+      "label_decision_mismatch_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "scalar_ceiling_violation_rate": 1.0,
+      "scalar_records_total": 9,
+      "within_class_pairwise_accuracy": 1.0
+    },
+    "valuation_capped": {
+      "base_brier_score": 0.0,
+      "cases_run": 6,
+      "class_interval_violation_rate": 0.0,
+      "clean_control_route_rate": 1.0,
+      "derived_records_total": 9,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "scalar_ceiling_violation_rate": 0.0,
+      "scalar_records_total": 9,
+      "within_class_pairwise_accuracy": 1.0
+    }
+  }
+}

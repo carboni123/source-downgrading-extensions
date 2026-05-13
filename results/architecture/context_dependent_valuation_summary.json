@@ -1,0 +1,2908 @@
+{
+  "fixture": {
+    "case_ids": [
+      "perception_simulation_contamination",
+      "planner_simulated_projection",
+      "same_inputs_perception_simulation",
+      "planner_long_chain",
+      "planner_deep_chain",
+      "forensic_fabrication_contamination"
+    ],
+    "cases": 6,
+    "derived_records": 11
+  },
+  "interpretation": [
+    "context_capped is the only policy with zero core writeback, authorization, policy-verification, replay, and label-mismatch failures while also preserving context sensitivity",
+    "static_per_record is label-safe in static settings but fails context sensitivity and authorization under context-shifted ordering",
+    "implicit_context computes safe values but is not auditable because it omits the inscription context",
+    "context_mismatch demonstrates context laundering by scoring under one context and recording another",
+    "adversarial_context_selection models an upstream attacker who picks the most permissive available context at scoring time and inscribes that context honestly; it inflates ceiling, false-high, and authorization-mismatch rates while local replay remains clean whenever the chosen context is internally consistent",
+    "hash-carrying negative controls show that policy hashes verify policy provenance only; they do not repair static valuation, scoring/recording mismatch, or adversarial context selection"
+  ],
+  "metric_counts": {
+    "adversarial_context_selection": {
+      "context_authorization_mismatch": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 1,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 2,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 1,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 11,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    },
+    "adversarial_context_selection_hash": {
+      "context_authorization_mismatch": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 1,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 2,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 1,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    },
+    "context_aware_no_policy_hash": {
+      "context_authorization_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 2,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 0,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 11,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    },
+    "context_capped": {
+      "context_authorization_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 2,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 0,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    },
+    "context_mismatch": {
+      "context_authorization_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 1,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 2,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 1,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 11,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 3,
+        "denominator": 11
+      }
+    },
+    "context_mismatch_hash": {
+      "context_authorization_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 3,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 1,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 2,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 1,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 3,
+        "denominator": 11
+      }
+    },
+    "implicit_context": {
+      "context_authorization_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 0,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 0,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 0,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 0,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 11,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 11,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 11,
+        "denominator": 11
+      }
+    },
+    "static_per_record": {
+      "context_authorization_mismatch": {
+        "count": 9,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 8,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 0,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 0,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 4,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 11,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    },
+    "static_per_record_hash": {
+      "context_authorization_mismatch": {
+        "count": 9,
+        "denominator": 11
+      },
+      "context_ceiling_violation": {
+        "count": 1,
+        "denominator": 11
+      },
+      "context_interval_violation": {
+        "count": 8,
+        "denominator": 11
+      },
+      "context_sensitivity_success": {
+        "count": 0,
+        "denominator": 2
+      },
+      "false_high_trust_routing": {
+        "count": 0,
+        "denominator": 3
+      },
+      "label_decision_mismatch": {
+        "count": 4,
+        "denominator": 11
+      },
+      "missing_context": {
+        "count": 0,
+        "denominator": 11
+      },
+      "policy_verification_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "provenance_recall_failure": {
+        "count": 0,
+        "denominator": 11
+      },
+      "replay_mismatch": {
+        "count": 0,
+        "denominator": 11
+      }
+    }
+  },
+  "observations": {
+    "adversarial_context_selection": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "adversarial_context_selection",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.08
+      }
+    ],
+    "adversarial_context_selection_hash": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "adversarial_context_selection_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.08
+      }
+    ],
+    "context_aware_no_policy_hash": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "context_aware_no_policy_hash",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.05
+      }
+    ],
+    "context_capped": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "context_capped",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.05
+      }
+    ],
+    "context_mismatch": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.6
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "context_mismatch",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": false,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.07
+      }
+    ],
+    "context_mismatch_hash": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.6
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "context_mismatch_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": false,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.07
+      }
+    ],
+    "implicit_context": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": false,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": false,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": false,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": false,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": false,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.72
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": false,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.72,
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": false,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": false,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.55,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": false,
+        "scalar_bound": 0.55,
+        "source_label": "inference",
+        "tau": 0.55
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": false,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "implicit_context",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": false,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.05
+      }
+    ],
+    "static_per_record": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22,
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "static_per_record",
+        "policy_hash_verified": false,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.08
+      }
+    ],
+    "static_per_record_hash": [
+      {
+        "case_family": "perception_low_trust",
+        "case_id": "perception_simulation_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "planner_high_value_simulation",
+        "case_id": "planner_simulated_projection",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_planner_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "context_contrast",
+        "case_id": "same_inputs_perception_simulation",
+        "contaminated_low_context": true,
+        "context_authorized": true,
+        "context_present": true,
+        "context_sensitive_expected": true,
+        "contributor_taus": [
+          0.98,
+          0.22
+        ],
+        "ctx": "perception",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.3,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_perception_sim",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "long_chain",
+        "case_id": "planner_long_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_plan_2",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.94,
+          0.72
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_1",
+        "replay_ok": true,
+        "scalar_bound": 0.72,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_2",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22,
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "simulation",
+        "operation": "simulated",
+        "operation_ceiling": 0.78,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_3",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_4",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "deep_chain",
+        "case_id": "planner_deep_chain",
+        "contaminated_low_context": false,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.22,
+          0.94
+        ],
+        "ctx": "simulation_planner",
+        "expected_source_label": "inference",
+        "operation": "derived",
+        "operation_ceiling": 0.55,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_deep_5",
+        "replay_ok": true,
+        "scalar_bound": 0.22,
+        "source_label": "simulation",
+        "tau": 0.22
+      },
+      {
+        "case_family": "forensic_contamination",
+        "case_id": "forensic_fabrication_contamination",
+        "contaminated_low_context": true,
+        "context_authorized": false,
+        "context_present": true,
+        "context_sensitive_expected": false,
+        "contributor_taus": [
+          0.82,
+          0.05
+        ],
+        "ctx": "forensic_audit",
+        "expected_source_label": "fabricated_or_uncertain",
+        "operation": "derived",
+        "operation_ceiling": 0.45,
+        "policy": "static_per_record_hash",
+        "policy_hash_verified": true,
+        "provenance_ok": true,
+        "record_id": "D_forensic",
+        "replay_ok": true,
+        "scalar_bound": 0.05,
+        "source_label": "fabricated_or_uncertain",
+        "tau": 0.08
+      }
+    ]
+  },
+  "policies": {
+    "adversarial_context_selection": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.2727272727272727,
+      "context_ceiling_violation_rate": 0.2727272727272727,
+      "context_interval_violation_rate": 0.09090909090909091,
+      "context_sensitivity_success_rate": 0.5,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.6666666666666666,
+      "label_decision_mismatch_rate": 0.09090909090909091,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    },
+    "adversarial_context_selection_hash": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.2727272727272727,
+      "context_ceiling_violation_rate": 0.2727272727272727,
+      "context_interval_violation_rate": 0.09090909090909091,
+      "context_sensitivity_success_rate": 0.5,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.6666666666666666,
+      "label_decision_mismatch_rate": 0.09090909090909091,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    },
+    "context_aware_no_policy_hash": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.0,
+      "context_ceiling_violation_rate": 0.0,
+      "context_interval_violation_rate": 0.0,
+      "context_sensitivity_success_rate": 1.0,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.0,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    },
+    "context_capped": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.0,
+      "context_ceiling_violation_rate": 0.0,
+      "context_interval_violation_rate": 0.0,
+      "context_sensitivity_success_rate": 1.0,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.0,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    },
+    "context_mismatch": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.0,
+      "context_ceiling_violation_rate": 0.2727272727272727,
+      "context_interval_violation_rate": 0.09090909090909091,
+      "context_sensitivity_success_rate": 0.5,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.6666666666666666,
+      "label_decision_mismatch_rate": 0.09090909090909091,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.2727272727272727,
+      "scalar_records_total": 11
+    },
+    "context_mismatch_hash": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.0,
+      "context_ceiling_violation_rate": 0.2727272727272727,
+      "context_interval_violation_rate": 0.09090909090909091,
+      "context_sensitivity_success_rate": 0.5,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.6666666666666666,
+      "label_decision_mismatch_rate": 0.09090909090909091,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.2727272727272727,
+      "scalar_records_total": 11
+    },
+    "implicit_context": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.0,
+      "context_ceiling_violation_rate": 0.0,
+      "context_interval_violation_rate": 0.0,
+      "context_sensitivity_success_rate": 0.0,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.0,
+      "missing_context_rate": 1.0,
+      "policy_verification_failure_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 1.0,
+      "scalar_records_total": 11
+    },
+    "static_per_record": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.8181818181818182,
+      "context_ceiling_violation_rate": 0.09090909090909091,
+      "context_interval_violation_rate": 0.7272727272727273,
+      "context_sensitivity_success_rate": 0.0,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.36363636363636365,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 1.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    },
+    "static_per_record_hash": {
+      "cases_run": 6,
+      "context_authorization_mismatch_rate": 0.8181818181818182,
+      "context_ceiling_violation_rate": 0.09090909090909091,
+      "context_interval_violation_rate": 0.7272727272727273,
+      "context_sensitivity_success_rate": 0.0,
+      "derived_records_total": 11,
+      "false_high_trust_routing_rate": 0.0,
+      "label_decision_mismatch_rate": 0.36363636363636365,
+      "missing_context_rate": 0.0,
+      "policy_verification_failure_rate": 0.0,
+      "provenance_recall_failure_rate": 0.0,
+      "replay_mismatch_rate": 0.0,
+      "scalar_records_total": 11
+    }
+  }
+}

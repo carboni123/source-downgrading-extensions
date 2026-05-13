@@ -1,0 +1,50 @@
+{
+  "config": {
+    "n_base_records_per_trial": 5,
+    "n_contexts_per_valuation": 3,
+    "n_derivations_attempted_per_trial": 10
+  },
+  "interpretation": [
+    "Each derivation is one independent test of the context-capped rule under a randomly generated valuation policy and derivation DAG. The properties verified are scalar non-amplification, class consistency, permitted source label, authorization, policy-hash verification, local replay, and exact provenance witness.",
+    "All property pass rates equal 1.0 when context-capped inscription satisfies the formal invariants over the randomized regime; any rate below 1.0 indicates a falsifying seed listed in property_fail_seeds for diagnostic replay.",
+    "Skipped derivations are expected precondition rejections: no inscription is produced when a contributor lacks tau for the chosen context."
+  ],
+  "property_fail_seeds": {
+    "authorized": [],
+    "class_consistent": [],
+    "hash_verified": [],
+    "non_amp": [],
+    "prov_ok": [],
+    "replay_ok": [],
+    "source_within_permitted": []
+  },
+  "property_pass_counts": {
+    "authorized": 3047,
+    "class_consistent": 3047,
+    "hash_verified": 3047,
+    "non_amp": 3047,
+    "prov_ok": 3047,
+    "replay_ok": 3047,
+    "source_within_permitted": 3047
+  },
+  "property_pass_rates": {
+    "authorized": 1.0,
+    "class_consistent": 1.0,
+    "hash_verified": 1.0,
+    "non_amp": 1.0,
+    "prov_ok": 1.0,
+    "replay_ok": 1.0,
+    "source_within_permitted": 1.0
+  },
+  "seed_range": [
+    0,
+    499
+  ],
+  "totals": {
+    "derivations_attempted": 5000,
+    "derivations_completed": 3047,
+    "derivations_skipped_due_to_preconditions": 1953,
+    "precondition_rejection_rate": 0.3906
+  },
+  "trials": 500
+}

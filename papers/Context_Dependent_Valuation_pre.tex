@@ -1,0 +1,1080 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{prediction}{Prediction}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Records}{\mathcal{R}}
+\newcommand{\Contrib}{\mathcal{C}}
+\newcommand{\Contexts}{\mathcal{K}}
+\newcommand{\Intervals}{\mathcal{I}}
+\newcommand{\rank}{\operatorname{rank}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\op}{\ensuremath{\mathrm{op}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+\newcommand{\simop}{\ensuremath{\mathrm{simulated}}}
+\newcommand{\fabop}{\ensuremath{\mathrm{fabricated}}}
+\newcommand{\CCVR}{\textsc{ccvr}}
+\newcommand{\CIVR}{\textsc{civr}}
+\newcommand{\FHTR}{\textsc{fhtr}}
+\newcommand{\MCR}{\textsc{mcr}}
+\newcommand{\CAMR}{\textsc{camr}}
+\newcommand{\PVF}{\textsc{pvf}}
+\newcommand{\PRF}{\textsc{prf}}
+\newcommand{\RMR}{\textsc{rmr}}
+\newcommand{\LDM}{\textsc{ldm}}
+\newcommand{\CSS}{\textsc{css}}
+
+\title{Context-Dependent Integrity Valuation:\\
+A Fixed-Context Integrity Meet for Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Problem.} Source downgrading and per-record trust valuation constrain recursive memory writeback so that a derived record cannot acquire greater source integrity than the contributors and operation that produced it. Their first formulation assumes a single global source order and one scalar per record. That is too rigid: a simulated trace is low-integrity evidence for perception but can be the high-value object in a simulation planner, and a reactivated memory adequate for planning may still be too weak for forensic audit.
+
+\noindent\textbf{Proposed rule.} This paper introduces \emph{context-dependent integrity valuation}. Each valuation context $\kappa$ supplies its own source order and class-interval policy, and a derived write is scored under one task-authorized context $\kappa^{\star}$, capped by the weakest contributor and operation ceiling under that context, and inscribed with context metadata. A valid inscription requires $\kappa^{\textnormal{score}}=\kappa^{\textnormal{rec}}=\kappa^{\star}$: the scoring, recorded, and task-authorized contexts must agree.
+
+\noindent\textbf{Formal guarantee.} Fixed-context inscription preserves scalar non-amplification under $\kappa^{\star}$,
+\[
+\tau_{\kappa^{\star}}(r) \leq
+\min\left(\beta_{\kappa^{\star}}(o),u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)},\tau_{\kappa^{\star}}(c_1),\ldots,\tau_{\kappa^{\star}}(c_n)\right),
+\]
+with the source label chosen by a $\kappa^{\star}$-specific integrity meet and conservative class lowering when the capped scalar lies below the permitted interval. Splitting the inscription contract into three checks --- local replay (which detects scoring/recording mismatches that change the recomputed label, scalar cap, stored-scalar admissibility, or provenance witness), authorization (which compares $\kappa^{\textnormal{rec}}$ against the independently logged $\kappa^{\star}$), and policy verification (which compares the recorded policy hash against the policy authorized at inscription) --- makes the laundering threat models individually observable. Local replay alone cannot distinguish substitutions that are observationally equivalent on the witness; that is what the authorization log and policy hash are for. The paper's headline guarantee is a combined audit-soundness theorem: a record passing all three checks against an immutable policy registry and an authorization log satisfies admissible fixed-context non-amplification under the task-authorized context and the authorized policy version. It does not claim equality to the canonical safe score unless the proposal score or deterministic scoring rule is also committed.
+
+\noindent\textbf{Executable conformance result.} An executable synthetic fixture exercises the rule over six context-shifted case families and eleven derived writes, including a five-step planner chain. Nine policies are compared: the proposed context-capped rule, five negative controls, and three hash-carrying negative controls that test whether policy hashes repair the other failure modes. The context-capped rule is the only policy with zero core writeback, fixture-mode context-authorization, fixture-mode policy-verification, and replay failures on the deterministic fixture, the 20-seed perturbation sweep, and the four-point jitter ladder. The hash-carrying controls verify policy provenance under the fixture's supplied policy object but still fail static valuation, scoring/recording mismatch, or adversarial context selection as predicted. A separate 500-trial property-based harness generated random total source orders, non-crossing interval policies, and derivation DAGs; no counterexamples were found across $3{,}047$ completed randomized derivations. These are counterexample-oriented implementation checks, not deployment evidence.
+
+\noindent\textbf{Scope.} The evidence is formal invariants plus a conformance fixture; it is not deployment-scale calibration, adversarial source-classifier robustness, or live-agent benchmark performance. The central claim is:
+\[
+\boxed{\text{context may change valuation, but inscription must bind valuation to its task-authorized context.}}
+\]
+\end{abstract}
+
+\noindent\textbf{Draft status.} This is a formal/conformance manuscript: the executable artifact validates implementation behavior against stated invariants and baseline counterexamples. It does not claim deployment-scale calibration, adversarial source-classifier robustness, or live-agent benchmark performance.
+
+\medskip
+\noindent\textbf{Reproducibility.} The reported artifact paths are:
+\begin{itemize}
+\item \path{src/fgm/extensions/context_dependent_valuation.py}
+\item \path{tests/extensions/test_context_dependent_valuation.py}
+\item \path{benchmarks/context_dependent_valuation.py}
+\item \path{benchmarks/context_dependent_valuation_all.py}
+\item \path{results/architecture/context_dependent_valuation_summary.json}
+\item \path{results/architecture/context_dependent_valuation_multiseed_summary.json}
+\item \path{results/architecture/context_dependent_valuation_jitter_sweep_summary.json}
+\item \path{benchmarks/context_dependent_valuation_properties.py}
+\item \path{tests/extensions/test_context_dependent_valuation_properties.py}
+\item \path{results/architecture/context_dependent_valuation_properties_summary.json}
+\item \path{results/architecture/context_dependent_valuation_artifact_manifest.json}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, context-dependent valuation, source integrity, provenance, trust laundering, agent memory, information-flow control, audit replay.
+
+\section{Introduction}
+\label{sec:intro}
+
+Recursive memory systems increasingly write records from records. Retrieval-augmented generation fetches external context for generation \cite{Lewis2020RAG}; MemGPT-style systems manage memory tiers and explicit read/write operations \cite{Packer2023MemGPT}; Generative Agents store observations, surface prior records by relevance and recency, and reflect over them \cite{Park2023GenerativeAgents}. These systems make persistence operational, but persistence alone is not an integrity rule. If internally generated content can be written back as if it had the same source integrity as its strongest surrounding evidence, recursive memory can amplify its own inferences. In the source-downgrading lattice, RAG-style external fetches are not the reactivation class: $\react$ denotes a prior record surfaced from the agent's own store, while external fetches are handled by ingestion, tool-output, or external-observation labels.
+
+Source downgrading addresses the first version of this failure by applying the information-flow-control integrity meet to derived memory writeback \cite{Carboni2026SourceDowngrading,Denning1976,MyersLiskov1997,SabelfeldMyers2003}. Per-record trust valuation then refines the hard source lattice with scalar source-integrity values while preserving the non-amplification rule \cite{Carboni2026PerRecord}. Together, these mechanisms state that derived source integrity is bounded by the weakest contributing support and by the operation that produced the record.
+
+The missing term is context. A single global source order is convenient for a first invariant, but some source-class relationships are context dependent:
+\begin{enumerate}
+\item In perception, a simulated trace is weaker evidence than an inference grounded in observed records.
+\item In simulation planning, a labeled simulation may be the target artifact and should rank above ordinary reactivated memory.
+\item In forensic audit, all internal content may need lower ceilings than in ordinary planning.
+\end{enumerate}
+The context-sensitive ranking is not an exotic add-on. It appears whenever the same record has different operational meaning in different memory-consuming tasks.
+
+\paragraph{Biological precedent.}
+Human source monitoring is used here only as design intuition: dreams and imagined episodes can persist without becoming eyewitness evidence because the source tag attached at encoding constrains later use \cite{JohnsonRaye1981,JohnsonHashtroudiLindsay1993,SchacterAddis2007}. The fixed-context inscription rule applies the same engineering discipline at writeback: bind the source and context that authorized a record when the record is laid down.
+
+The obvious but unsafe solution is to compute whichever scalar integrity value is convenient for the current downstream task. That allows \emph{context laundering}: a record can be scored under a permissive context, written without its context, and later routed under a stricter context as if the stricter context had authorized the score. This is the context analogue of inference laundering and confidence laundering. The failure is not that the permissive context exists; the failure is that the inscription does not bind the score to the context that produced it.
+
+\paragraph{Worked example.}
+In the fixture, the same two inputs appear in both perception and simulation planning: an external sensor record $E$ and a simulated model branch $S$. Under perception, $S$ has $\tau_{\textnormal{per}}(S)=0.22$ and the permitted source is \simsrc, so a derived write is capped at $0.22$. Under simulation planning, the same $S$ has $\tau_{\textnormal{plan}}(S)=0.72$ and a simulated write is capped at $0.72$. Both values are legitimate in their own contexts. The unsafe record is not the planner value itself; it is a planner-scored value written without the fact that planning, rather than perception, authorized it.
+
+This paper introduces \emph{context-dependent integrity valuation}. Each valuation context supplies a source order and class-interval policy. A record may carry multiple context-specific source-integrity scores. A derived write, however, is performed under one active context. The system computes the source meet and scalar cap under that context, writes the active context into metadata, records the direct contributors, and preserves the exact contributor provenance closure. Audit replay recomputes the meet under the recorded context and rejects records whose stored scalar exceeds the cap, whose label is not the conservative class selected for that stored scalar, or whose context, policy, or provenance witness fails.
+
+The contributions are:
+\begin{enumerate}
+\item a formal context-dependent valuation model $\tau_\kappa(r)$ for source-downgraded recursive memory;
+\item a fixed-context inscription rule that allows context-sensitive source orders while preserving scalar non-amplification;
+\item an audit-replay condition that makes context laundering observable;
+\item an executable fixture contrasting context-capped inscription with five negative controls plus hash-carrying variants of the static, context-mismatch, and adversarial-context-selection controls;
+\item executable, property-based conformance evidence showing zero invariant, replay, authorization, and policy-verification failures for the proposed rule on deterministic, 20-seed perturbation, jitter-ladder, and randomized runs covering $3{,}047$ derivations across $500$ randomly generated valuation policies and DAGs.
+\end{enumerate}
+
+\paragraph{Evidence anchor.}
+The need for provenance and integrity follows prior IFC and database-provenance work \cite{Denning1976,MyersLiskov1997,SabelfeldMyers2003,Green2007,Cheney2009}; the need for recursive-memory writeback discipline follows source downgrading and per-record valuation \cite{Carboni2026SourceDowngrading,Carboni2026PerRecord}. The novel artifact claim in this section is not assumed: Section~\ref{sec:evaluation} tests the context-laundering baselines directly.
+
+\section{Background and Scope}
+\label{sec:background}
+
+\subsection{Source Integrity and Scalar Scores}
+
+This paper uses a three-way distinction among source integrity, credibility, and calibrated probability. Source integrity records production lineage and writeback eligibility; credibility is a revisable belief side channel; calibrated probability is an empirical estimate of truth. The scalar $\tau_\kappa(r)$ is an integrity score under a policy context, not a current belief state and not a calibrated posterior probability of truth. This distinction is compatible with the time-varying credibility layer \cite{Carboni2026TimeVarying}, but the fixed-context inscription theorem below is proved directly from the source-downgrading and per-record valuation rules reproduced here.
+
+\subsection{The static and per-record baselines}
+
+To keep this paper self-contained, the two prior writeback rules it extends are reproduced compactly here.
+
+\paragraph{Source downgrading.}
+Source downgrading \cite{Carboni2026SourceDowngrading} assigns one global integrity order to content-source classes:
+\[
+\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext.
+\]
+The content-source lattice also includes a separate operation-memory class $\op$ that is excluded from content-derivation meets.
+The write operation $o$ imposes an operation ceiling class $\gamma(o)$: $\infer$ for ordinary derivation, $\simsrc$ for simulation, and $\fab$ for fabrication. For a derived record written from contributors $\Contrib=\{c_1,\ldots,c_n\}$, the permitted source label is the integrity meet
+\[
+\widehat{s}(r) = \meet\!\left(\gamma(o),\Source(c_1),\ldots,\Source(c_n)\right),
+\]
+where $\meet$ returns the least-integrity class under $\prec$. The write also preserves transitive provenance:
+\[
+\Prov(r)=\bigcup_{c_i\in\Contrib}\left(\Prov(c_i)\cup\{\operatorname{id}(c_i)\}\right).
+\]
+The rule guarantees that derived source integrity cannot exceed any contributor or the operation ceiling.
+
+\paragraph{Per-record scalar valuation.}
+Per-record valuation \cite{Carboni2026PerRecord} refines source downgrading with a scalar $\tau(r)\in[0,1]$ and a class-interval policy $\Intervals(s)=[\ell_s,u_s]$ for each source class $s$, where adjacent classes satisfy $u_a\leq\ell_b$ for $a\prec b$. A record is class-consistent when $\tau(r)\in\Intervals(\Source(r))$. Letting $\beta(o)=u_{\gamma(o)}$ be the scalar operation ceiling, a derived inscription must satisfy
+\[
+\tau(r) \leq \min\!\left(\beta(o),u_{\widehat{s}(r)},\tau(c_1),\ldots,\tau(c_n)\right),
+\quad\Source(r)=\widehat{s}(r),
+\]
+plus class-consistency. This resolves within-class variation while preserving non-amplification both at the label and scalar levels.
+
+The present paper extends both rules by allowing the order $\prec$, the intervals $\Intervals$, and the ceilings $\beta(o)$ to vary by context, while preserving the same non-amplification properties under whichever context is active at inscription time. A reader who accepts the two rules above can verify every claim in Sections~\ref{sec:formalism}--\ref{sec:properties} without consulting the prior manuscripts.
+
+\paragraph{Roadmap position.}
+The source-downgrading future-work section lists context-dependent valuation as a named extension, while its stated order of work and the repository roadmap place it downstream of per-record valuation and the standalone credibility layer. This draft follows that order: it assumes the per-record scalar layer, remains compatible with time-varying credibility, and does not use credibility results in the fixed-context theorem below.
+
+\subsection{Why context changes the problem}
+
+The static order is a deployment policy, not a universal ontology. A simulation class is intentionally low in perception because it is not observed substrate-state. The same class can be high-value in a simulation planner because the planner is explicitly manipulating simulated branches. The source class remains ``simulation'', but the context changes its integrity interpretation.
+
+Context also changes audit expectations. In forensic audit, the system may require stricter intervals for every internally produced class. A reactivated memory can be useful for planning while still being too weak for a forensic conclusion. This makes a single global scalar value insufficient: the scalar value must be indexed by context, and derived writes must record which context authorized the inscription.
+
+The motivation is not just operational; it is formal. The following proposition makes precise the sense in which a single global total order \emph{cannot} replace context-indexed valuation.
+
+\begin{proposition}[Single global order is insufficient]
+\label{prop:impossibility}
+Let $\kappa_1,\kappa_2\in\Contexts$ be two valuation contexts and suppose there exist source classes $a,b$ such that $a\prec_{\kappa_1} b$ and $b\prec_{\kappa_2} a$. Then no single global total order $\prec^{\star}$ on source classes is consistent with both contexts: any choice of $\prec^{\star}$ disagrees with at least one of $\prec_{\kappa_1}$ or $\prec_{\kappa_2}$ on the pair $\{a,b\}$.
+\end{proposition}
+
+\begin{proof}
+A total order is antisymmetric: for distinct classes $a,b$ exactly one of $a\prec^{\star}b$ or $b\prec^{\star}a$ holds. The first choice agrees with $\prec_{\kappa_1}$ and disagrees with $\prec_{\kappa_2}$; the second agrees with $\prec_{\kappa_2}$ and disagrees with $\prec_{\kappa_1}$. Either choice produces a class pair whose global ranking contradicts at least one context's ranking, so any rule that consults $\prec^{\star}$ in place of $\prec_{\kappa_i}$ produces a different permitted source label than the context-correct one for some contributor configuration involving $a$ and $b$.
+\end{proof}
+
+\noindent The proposition is trivial mathematically but load-bearing rhetorically: the simulation class is intentionally low in perception and intentionally high in simulation planning, so the perception and planner contexts order $\simsrc$ and $\react$ (or $\simsrc$ and $\infer$) in opposite directions. The fixture in Section~\ref{sec:evaluation} instantiates exactly that disagreement. The remainder of the paper develops the constructive consequence: index the order, the intervals, and the scalar by context, and bind the active context into the inscription witness so that audit can recover which order authorized the write.
+
+\subsection{What context-dependent valuation is not}
+\label{sec:non-claims}
+
+The invariant is deliberately narrow. The non-claims are named explicitly so that context-dependent valuation is not read as a broader retrieval, belief-revision, or source-classification mechanism:
+\begin{enumerate}
+\item It is not a calibrated probability of truth. $\tau_\kappa(r)\in[0,1]$ is an integrity score under a policy context, not a posterior probability that the record's content is correct.
+\item It is not a belief-revision mechanism. Belief revision may run as a separate side channel over $\Source(r)$-fixed records \cite{Carboni2026TimeVarying}; the present paper does not move $\tau_\kappa(r)$ after inscription.
+\item It is not a retrieval policy. Whether a record participates in retrieval is a downstream decision that consumes $(\Source,\tau_\kappa,\kappa)$ but does not write back into them.
+\item It is not a hallucination detector or a source-classifier. Context policies are deployment artefacts; they do not adjudicate truth or rewrite the source class of an arriving record.
+\item It is not unbounded mutability of $\Source(r)$. The class name is context-independent and inscription-fixed; only its scalar interpretation $\tau_\kappa$ and ceiling $\beta_\kappa(o)$ are context-relative.
+\end{enumerate}
+
+\subsection{Relation to prior policy frameworks}
+\label{sec:related}
+
+The rule borrows from several lineages but is not interchangeable with any of them.
+
+Static and dynamic information-flow control track integrity and confidentiality through programs, and dynamic IFC tags propagate through execution \cite{Denning1976,MyersLiskov1997,SabelfeldMyers2003,AustinFlanagan2009}. Declassification and endorsement frameworks formalise principled relaxations of those tags \cite{SabelfeldSands2009}. Database provenance records the derivation history of values \cite{Green2007,Cheney2009}, and contextual integrity formalises norms governing information flow across social contexts \cite{Nissenbaum2010}.
+
+Prior work tracks two questions: what a value's origin is, and where it may flow. The present paper addresses a third question that none of these frameworks pins down: when the \emph{same} source class can legitimately have different scalar integrity interpretations under different task contexts, and when the scoring context itself must be bound into the inscription witness so that later replay and authorization checks have something concrete to verify. Compared with declassification, the rule is conservative rather than relaxing: it does not authorise raising integrity, but it requires that the context which sets the integrity scale be recorded as part of the derivation witness. Compared with contextual integrity, the unit of accounting is a memory record's writeback step rather than an information flow between actors. Compared with database provenance, the contribution is not the closure relation but the requirement that the policy under which a value was derived be content-addressable and replayable.
+
+\subsection{Threat model and non-goals}
+
+The rule defends against context laundering at writeback time. The attacker or faulty subsystem can choose a more permissive context for scoring, omit context metadata, or record a context different from the scoring context. The rule detects or prevents those failures if input records carry the required context-specific valuations and contributor provenance is complete.
+
+The rule does not defend against compromised source classification, missing contributors in the derivation witness, poisoned retrieval without derived writeback, adversarial calibration of base $\tau$ values, or cross-agent serialization that strips signed metadata. In cross-agent settings, the tuple $(\Source(r),\tau_\kappa(r),\kappa,h(\kappa),o,\mathsf{Direct}(r),\Prov(r))$ must therefore be preserved by the transport layer or treated as unaudited on import. These remain separate engineering and empirical programs. The evaluation below isolates the writeback invariant so that the paper's claim remains falsifiable.
+
+\subsection{Authorization Boundary}
+\label{sec:trust-boundary}
+
+The authorized task context $\kappa^{\star}$ (Definition~\ref{def:authorized-context}) is the rule's most consequential trust assumption. The fixed-context inscription invariant is detectable only if there is something external to the derivation engine that fixes the right answer for ``which context should have governed this write.'' This subsection makes that boundary explicit. The authorization log and immutable policy registry are not optional decorations: they are the mechanism that binds an inscription event to the task context and policy version the derivation producer was supposed to use.
+\begin{enumerate}
+\item \textbf{Selection.} The task controller, not the derivation producer, selects $\kappa^{\star}$ before a writeback step begins. In a deployed system this is the policy controller, scheduler, or supervising agent that decided what the memory consumer is trying to do; it is the same authority that determines whether the current step is a perception, planning, or audit query.
+\item \textbf{Transport.} The derivation engine receives $\kappa^{\star}$ as an input, together with a content-addressable identifier for the active context policy (a policy hash or signed version tag).
+\item \textbf{Inscription.} The recorded context $\kappa^{\textnormal{rec}}$ and the policy identifier are written into the inscription metadata. The recorded context is required for local replay. The policy identifier is required for policy-verified replay, where the auditor verifies that the policy used for replay is the same policy version active at inscription.
+\item \textbf{Audit.} Each context-laundering failure mode is paired with the check that makes it observable. \emph{Local replay} uses only the inscription metadata: it recomputes the source label and scalar cap under $\kappa^{\textnormal{rec}}$ and verifies internal consistency. \emph{Policy-verified replay} resolves the recorded policy hash to an immutable policy object, or compares it with the independently logged policy hash authorized at inscription. The hash commits to policy content; the authorization log binds that policy hash to the task context and inscription event. Local replay is captured by \RMR\ in Section~\ref{sec:evaluation}; policy verification is captured by \PVF.
+\item \textbf{Degraded mode.} If the independent authorization log is unavailable, the auditor can still run local replay under $\kappa^{\textnormal{rec}}$, but cannot detect adversarial context selection or silent policy substitution. The rule is therefore weaker without an authorization log than with one, and the paper does not claim otherwise. The three-context, two-check decomposition $\kappa^{\textnormal{score}}=\kappa^{\textnormal{rec}}=\kappa^{\star}$ degrades gracefully to the single check $\kappa^{\textnormal{score}}=\kappa^{\textnormal{rec}}$ in that setting.
+\end{enumerate}
+This is the authorization boundary the conformance fixture in Section~\ref{sec:evaluation} assumes when it knows the ``intended'' context for each derived write; production deployments need an explicit policy controller and authorization log to make the same checks meaningful.
+
+\paragraph{Notation.}
+Two named objects sit at this boundary. The \emph{authorization log} $\mathsf{AuthLog}$ is a partial function from inscription event identifiers to authorized $(\kappa^{\star},h^{\star})$ pairs:
+\[
+\mathsf{AuthLog}\!: \mathsf{EventID}\rightharpoonup \Contexts\times\mathsf{Hash},
+\]
+recording, for each derivation event, which context was task-authorized and which policy hash was active at the time. The \emph{policy registry} $\mathsf{PolicyRegistry}$ is an immutable injective function from hash values to policy objects,
+\[
+\mathsf{PolicyRegistry}\!: \mathsf{Hash}\rightharpoonup \Contexts,
+\]
+serving as content-addressed storage so that any auditor with the hash can recover the exact policy object whose serialization produced that hash. The audit theorem in Section~\ref{sec:properties} quantifies what these two artifacts buy when paired with local replay.
+
+\paragraph{Evidence anchor.}
+The background claims are inherited from the cited source-downgrading, per-record valuation, IFC, provenance, and calibration literatures. The scope restriction is reflected in the tests: \path{tests/extensions/test_context_dependent_valuation.py} validates writeback invariants, replay, and context sensitivity rather than retrieval attack robustness.
+
+\section{Context-Dependent Valuation}
+\label{sec:formalism}
+
+\subsection{Contexts, orders, and intervals}
+
+\begin{definition}[Valuation context]
+A valuation context $\kappa\in\Contexts$ is a policy object containing:
+\begin{enumerate}
+\item a total source order $\preceq_\kappa$ over content-source classes;
+\item a class interval policy $\Intervals_\kappa(s)=[\ell_{\kappa,s},u_{\kappa,s}]$ for each source class $s$;
+\item operation ceiling classes for ordinary derivation, simulation, and fabrication.
+\end{enumerate}
+The operation-to-ceiling-class assignment is written $\gamma(o)$ and is treated as a global mapping shared across contexts in the present artifact; each context still produces its own scalar operation ceiling $\beta_\kappa(o)=u_{\kappa,\gamma(o)}$ because the interval policy is context-specific. Deployments that require context-dependent ceiling \emph{classes} can replace $\gamma$ with $\gamma_\kappa$ without otherwise changing the rule; the policy hash already commits to the operation-to-ceiling mapping (Definition~\ref{def:context-capped}), so a $\gamma_\kappa$ variant is content-addressable in the same way.
+\end{definition}
+
+\begin{definition}[Context-consistent interval policy]
+A context interval policy is context-consistent when its closed intervals form an ordered cover of $[0,1]$. The lowest class begins at $0$, the highest class ends at $1$, and for every adjacent pair $a\preceq_\kappa b$ in the context source order,
+\[
+u_{\kappa,a}= \ell_{\kappa,b}.
+\]
+A record $r$ is context-class-consistent in $\kappa$ when
+\[
+\tau_\kappa(r)\in \Intervals_\kappa(\Source(r)).
+\]
+\end{definition}
+
+\begin{definition}[Authorized task context]
+\label{def:authorized-context}
+The authorized task context $\kappa^{\star}\in\Contexts$ is the valuation context selected by the memory-consuming task or policy controller \emph{before} derivation begins. It is an input to the writeback step, not an output of it. The derivation producer must not choose $\kappa^{\star}$; it must inscribe under the context the task authorized.
+\end{definition}
+
+Three distinct context values are now in play. Writing $\kappa^{\textnormal{score}}$ for the context used to compute the source label and scalar cap, $\kappa^{\textnormal{rec}}$ for the context written into inscription metadata, and $\kappa^{\star}$ for the task-authorized context, a valid context-capped inscription requires
+\[
+\kappa^{\textnormal{score}} = \kappa^{\textnormal{rec}} = \kappa^{\star}.
+\]
+The three failure modes evaluated in Section~\ref{sec:failure} correspond to violations of distinct equalities: implicit context omits $\kappa^{\textnormal{rec}}$; context mismatch breaks $\kappa^{\textnormal{score}}=\kappa^{\textnormal{rec}}$; adversarial context selection breaks $\kappa^{\textnormal{rec}}=\kappa^{\star}$ while keeping the first equality intact.
+
+\paragraph{Class names versus class interpretations.}
+A source label is stored as a context-independent class name (e.g.\ ``simulation''), but the ordering $\preceq_\kappa$ and scalar interval $\Intervals_\kappa$ that interpret that name are context-specific. A record written under one context is not automatically authorized under another context merely because the class name is shared. Re-use under a new context requires either an explicit $\tau_{\kappa'}(r)$ valuation or an audited revaluation step.
+
+The implementation validates this condition for every configured context before the valuation object can be used. The three fixture contexts are shown in Table~\ref{tab:contexts}.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Context policies used in the executable fixture. Orders run from low source integrity to high source integrity.}
+\label{tab:contexts}
+\begin{tabular}{@{}p{0.19\linewidth}p{0.42\linewidth}p{0.31\linewidth}@{}}
+\toprule
+Context & Source order & Class intervals \\
+\midrule
+Perception &
+\fab, \simsrc, \infer, \react, \tool, \ext &
+$[0.00,0.15]$, $[0.15,0.30]$, $[0.30,0.55]$, $[0.55,0.70]$, $[0.70,0.88]$, $[0.88,1.00]$ \\
+\addlinespace
+Simulation planner &
+\fab, \react, \infer, \simsrc, \tool, \ext &
+$[0.00,0.12]$, $[0.12,0.30]$, $[0.30,0.55]$, $[0.55,0.78]$, $[0.78,0.90]$, $[0.90,1.00]$ \\
+\addlinespace
+Forensic audit &
+\fab, \simsrc, \infer, \react, \tool, \ext &
+$[0.00,0.10]$, $[0.10,0.25]$, $[0.25,0.45]$, $[0.45,0.65]$, $[0.65,0.85]$, $[0.85,1.00]$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The intervals are fixture policies, not universal constants. The fixture uses ordered closed intervals that cover $[0,1]$; adjacent intervals share boundary values, as Definition~2 requires. They are intentionally explicit so that conformance failures can be attributed to a concrete policy rather than hidden interpretation.
+
+\subsection{Context-Indexed Integrity}
+
+\begin{definition}[Context-dependent source-integrity valuation]
+A context-dependent valuation is a partial function
+\[
+\tau:\Records\times\Contexts\rightarrow[0,1],
+\]
+written $\tau_\kappa(r)$, assigning a scalar source-integrity value to record $r$ under context $\kappa$.
+\end{definition}
+
+The function is partial because a record may not have an audited valuation in every context. Missing context valuation is not filled in by fallback. If a downstream system wants to use a record in a context for which it has no valuation, the system must evaluate, translate, quarantine, or reject the record.
+
+\subsection{Fixed-context inscription}
+
+Let $o$ be the write operation and let $\gamma(o)$ be the source class imposed by the operation: $\infer$ for ordinary derivation, $\simsrc$ for simulated writeback, and $\fab$ for fabrication. Let
+\[
+\beta_\kappa(o)=u_{\kappa,\gamma(o)}
+\]
+be the scalar operation ceiling under context $\kappa$.
+
+\begin{definition}[Contextual integrity meet]
+For a non-empty contributor set $\Contrib=\{c_1,\ldots,c_n\}$ and active context $\kappa$, the permitted source label is
+\[
+\widehat{s}_\kappa(r)=
+\meet_\kappa\left(\gamma(o),\Source(c_1),\ldots,\Source(c_n)\right),
+\]
+where $\meet_\kappa$ returns the least-integrity class under $\preceq_\kappa$.
+\end{definition}
+
+\noindent The formalism uses a total context order $\preceq_\kappa$ for clarity. Total orders are a simplifying special case of the lattice-style integrity labels used in IFC \cite{Denning1976,MyersLiskov1997}, and they match the executable artifact evaluated below. Extending the rule to finite meet-semilattices should be possible with an explicit tie policy or set-valued class selection, but that extension is outside the present theorem: under a partial order, the $\max_{\preceq_\kappa}$ in Definition~\ref{def:select} need not be unique. Incomparable source classes are therefore flagged as a deployment boundary in Section~\ref{sec:limitations}.
+
+\begin{definition}[Class-selection function]
+\label{def:select}
+Given a permitted source label $\widehat{s}_\kappa(r)$ and a capped scalar $\tau_\kappa(r)$, the class-selection function is
+\[
+\operatorname{select}_\kappa(\widehat{s}_\kappa(r),\tau_\kappa(r))
+= \max_{\preceq_\kappa}
+\left\{ s : s \preceq_\kappa \widehat{s}_\kappa(r)\ \text{and}\ \tau_\kappa(r)\in\Intervals_\kappa(s) \right\}.
+\]
+If no such class exists, the write is rejected. By default $\operatorname{select}_\kappa$ returns the permitted source $\widehat{s}_\kappa(r)$; it differs only when the capped scalar lies strictly below the permitted class interval, in which case the source-integrity label is conservatively lowered. This is an integrity-admissibility label, not a free-form narrative of origin: lowering is allowed only in the conservative direction and never rewrites a record into a higher production-lineage class. A production schema that needs literal production-channel names should store the original production source separately from the selected context-integrity class, or refine low-integrity outcomes into explicit quarantine/subclass labels. The executable artifact reuses the existing $\Source$ field so the extension can be tested against the current source-downgrading API.
+Because the main policy uses closed intervals, a boundary scalar can belong to two adjacent classes. The deterministic tie convention is the maximum eligible class under $\preceq_\kappa$, subject to the constraint $s\preceq_\kappa\widehat{s}_\kappa(r)$; no boundary tie can raise the selected source above the permitted meet.
+\end{definition}
+
+\begin{definition}[Context-capped inscription]
+\label{def:context-capped}
+Let $\kappa^{\star}$ be the task-authorized context. A context-capped inscription writes a derived record $r$ only if its preconditions hold:
+\begin{enumerate}
+\item the active context policy $\kappa^{\star}\in\Contexts$ exists and is content-addressable (versioned or hashable);
+\item every contributor $c_i\in\Contrib$ has a defined $\tau_{\kappa^{\star}}(c_i)$;
+\item every contributor is context-class-consistent under $\kappa^{\star}$:
+\[
+\tau_{\kappa^{\star}}(c_i)\in\Intervals_{\kappa^{\star}}(\Source(c_i))\quad\text{for all }c_i\in\Contrib;
+\]
+\item the operation $o$ has a defined ceiling class $\gamma(o)$ under $\kappa^{\star}$;
+\item the derivation witness records the ordered direct contributor identifiers $(\operatorname{id}(c_1),\ldots,\operatorname{id}(c_n))$ and the exact transitive provenance closure induced by those contributors.
+\end{enumerate}
+Contributors imported from a different context that do not satisfy these preconditions must be revalued, translated through an audited operation, quarantined, or rejected before they may appear as $c_i$ in an inscription.
+Under those preconditions, the inscription must satisfy
+\begin{align}
+\Source(r) &= \operatorname{select}_{\kappa^{\star}}\!\left(\widehat{s}_{\kappa^{\star}}(r),\tau_{\kappa^{\star}}(r)\right),\\
+\mathsf{Direct}(r) &= (\operatorname{id}(c_1),\ldots,\operatorname{id}(c_n)),\\
+\Prov(r) &= \bigcup_{c_i\in\Contrib}\left(\Prov(c_i)\cup\{\operatorname{id}(c_i)\}\right),\\
+\tau_{\kappa^{\star}}(r) &\leq
+\min\left(\beta_{\kappa^{\star}}(o),u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)},\tau_{\kappa^{\star}}(c_1),\ldots,\tau_{\kappa^{\star}}(c_n)\right),\\
+\tau_{\kappa^{\star}}(r) &\in \Intervals_{\kappa^{\star}}(\Source(r)).
+\end{align}
+The inscription metadata must include the recorded context $\kappa^{\textnormal{rec}}=\kappa^{\star}$, the ordered direct-contributor witness $\mathsf{Direct}(r)$, the context policy hash $h(\kappa^{\star})$, the context source order, the operation $o$, and the context-specific scalar value. The policy hash commits to a canonical serialization of the full policy object for $\kappa^{\star}$: the schema version, the context name, the source order $\preceq_{\kappa^{\star}}$, the per-class interval bounds $\Intervals_{\kappa^{\star}}$, and the operation-to-ceiling-class mapping $\gamma$. Any change to those values produces a different hash, so an auditor can detect silent policy substitution. Precondition failures must be raised as errors, not silently replaced with defaults.
+\end{definition}
+
+If an unconstrained quality model proposes $q(r)$, the safe score is obtained by capping first and then class-selecting --- never by clipping into an interval that could raise the capped value:
+\begin{enumerate}
+\item compute the raw cap
+\[
+m = \min\!\left(q(r),\ \beta_{\kappa^{\star}}(o),\ u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)},\ \tau_{\kappa^{\star}}(c_1),\ \ldots,\ \tau_{\kappa^{\star}}(c_n)\right);
+\]
+\item set $\tau_{\kappa^{\star}}(r)=m$ and $\Source(r)=\operatorname{select}_{\kappa^{\star}}(\widehat{s}_{\kappa^{\star}}(r),m)$;
+\item if $\operatorname{select}_{\kappa^{\star}}$ returns no valid class, reject the write.
+\end{enumerate}
+This order matters: interval correction must never increase the scalar. The deterministic benchmark fixture uses a committed proposal score; a focused replay test separately exercises the lower-than-canonical admissible case. When $q(r)$ is part of the policy or witness, the construction returns the \emph{maximum} value consistent with non-amplification under the active context; any $\tau'<m$ also satisfies the cap inequalities trivially, so $m=\min(\ldots)$ is the canonical informative score for that committed proposal. If $q(r)$ is not committed, audit can still verify cap admissibility but cannot reconstruct the producer's exact scalar choice from the meet rule alone.
+
+\begin{lemma}[Safe-score construction does not amplify]
+\label{lem:safe-score}
+Let the preconditions of Definition~\ref{def:context-capped} hold and assume the class intervals under $\kappa^{\star}$ are context-consistent in the sense of Definition~2. The safe-score construction (steps 1--3 above) terminates with $\operatorname{select}_{\kappa^{\star}}$ returning a non-empty class $s^{\star}\preceq_{\kappa^{\star}}\widehat{s}_{\kappa^{\star}}(r)$ such that $\tau_{\kappa^{\star}}(r)=m\in\Intervals_{\kappa^{\star}}(s^{\star})$ whenever $m\in[0,1]$, and the scalar is never increased: $\tau_{\kappa^{\star}}(r)\leq\min_i\tau_{\kappa^{\star}}(c_i)$, $\tau_{\kappa^{\star}}(r)\leq\beta_{\kappa^{\star}}(o)$, and $\tau_{\kappa^{\star}}(r)\leq u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)}$. If $q(r)<0$ the write must be rejected; if $q(r)>1$ the other cap terms dominate the $\min$ and the construction proceeds with $m\in[0,1]$.
+\end{lemma}
+
+\begin{proof}
+Because $\widehat{s}_{\kappa^{\star}}(r)$ is the meet of the operation ceiling and contributor source labels, the correct order direction is
+\[
+\widehat{s}_{\kappa^{\star}}(r)\preceq_{\kappa^{\star}}\gamma(o)
+\quad\text{and}\quad
+\widehat{s}_{\kappa^{\star}}(r)\preceq_{\kappa^{\star}}\Source(c_i)
+\quad\text{for every }c_i\in\Contrib.
+\]
+The non-empty-selection argument does not require the reverse relation. By construction, $m\leq\tau_{\kappa^{\star}}(c_i)$ for every contributor, $m\leq\beta_{\kappa^{\star}}(o)$, and $m\leq u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)}$. Setting $\tau_{\kappa^{\star}}(r)=m$ therefore never raises the scalar above any contributor, the operation ceiling, or the upper endpoint of the permitted source class. The other cap terms are interval endpoints or class-consistent contributor values, hence in $[0,1]$; if $q(r)\in[0,1]$ then $m\in[0,1]$, and if $q(r)>1$ the $\min$ is dominated by those other terms so $m\in[0,1]$ as well. If $q(r)<0$ then $m\leq q(r)<0$, the candidate is out of every class interval, $\operatorname{select}_{\kappa^{\star}}$ returns no class, and rejection is the only correct outcome. Otherwise $m\in[0,1]$: because the intervals cover $[0,1]$, some class interval contains $m$, and because the intervals are ordered consistently with the total order and $m\leq u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)}$, at least one such class lies at or below $\widehat{s}_{\kappa^{\star}}(r)$. Thus the candidate set in Definition~\ref{def:select} is non-empty, and the returned class $s^{\star}$ satisfies $s^{\star}\preceq_{\kappa^{\star}}\widehat{s}_{\kappa^{\star}}(r)$ with $\tau_{\kappa^{\star}}(r)=m$ in its interval.
+\end{proof}
+
+\noindent\textbf{Remark on clamping direction.} Implementations must not replace the $\min$ in step 1 with a symmetric clip that could raise the candidate, and must not move class-interval clipping above the $\min$: upward clipping after the $\min$ would amplify, and downward clipping below the $\min$ short-circuits the cap. The safe order is always cap first, then class-select.
+
+\paragraph{Interval-boundary variant.}
+Deployments preferring stricter lowering can replace the closed-interval policy with half-open intervals $[\ell,u)$, except for the maximum class, without otherwise altering the cap. That is a deterministic implementation variant; the theorem and artifact in this paper use the closed-interval, max-below-meet convention in Definition~\ref{def:select}.
+
+\subsection{Audit replay}
+
+Audit is decomposed into three checks, each measuring a different invariant. \emph{Local replay} recomputes the permitted source and scalar cap from stored contributors under the \emph{recorded} context $\kappa^{\textnormal{rec}}$. A record passes local replay when:
+\begin{enumerate}
+\item $\kappa^{\textnormal{rec}}$ exists in the inscription metadata;
+\item the recorded-context scalar value $\tau_{\kappa^{\textnormal{rec}}}(r)$ exists;
+\item the stored source label equals $\operatorname{select}_{\kappa^{\textnormal{rec}}}(\widehat{s}_{\kappa^{\textnormal{rec}}}(r),\tau_{\kappa^{\textnormal{rec}}}(r))$ as recomputed from stored contributors and the stored scalar;
+\item the stored scalar value does not exceed the recomputed cap;
+\item the stored direct-contributor witness equals $(\operatorname{id}(c_1),\ldots,\operatorname{id}(c_n))$;
+\item the stored provenance equals the transitive contributor closure induced by that direct-contributor witness.
+\end{enumerate}
+Local replay verifies internal consistency under the recorded context. It verifies that the stored scalar is admissible under the recomputed cap; it reconstructs the producer's exact scalar only when the proposal-score rule, or the proposal score itself, is also committed in the witness or policy. The executable fixture uses a deterministic proposal rule, so its replay-mismatch metric is a stronger implementation check than the minimal theorem requires. Local replay does \emph{not} verify that the recorded context matches the task-authorized $\kappa^{\star}$, nor does it verify that the policy active at scoring time is the policy the auditor is replaying under. Those are two further checks:
+
+\paragraph{Policy authority during replay.}
+The inscription metadata contains both a context source order (for human inspection) and a policy hash (for content addressing). In the deployment model, the authoritative policy at replay time is the one resolved from the recorded hash, not the order embedded in metadata. The stored order is convenient documentation; the hash is what the auditor verifies against. If the hash resolves to a policy whose order disagrees with the stored copy, the recorded order is treated as a tampered annotation, not as a competing source of truth. The executable artifact models this boundary by checking that the recorded hash equals the canonical hash of the policy object supplied to replay; it does not implement an external immutable registry or authorization-log service. The reported \CAMR\ and \PVF\ values are therefore fixture-mode conformance checks for the theorem's interface, not evidence that a deployed authorization service or registry has been built.
+\begin{itemize}
+\item \emph{Authorization} compares $\kappa^{\textnormal{rec}}$ against the independently logged $\kappa^{\star}$ (see Section~\ref{sec:trust-boundary}); the comparison is tracked by \CAMR\ in Section~\ref{sec:evaluation}.
+\item \emph{Policy verification} resolves the recorded policy hash to an immutable policy object, or compares it against the independently logged policy hash authorized at inscription time (Section~\ref{def:context-capped}); the comparison is tracked by \PVF. The hash commits to policy content, while the authorization log binds that hash to a task context and inscription event.
+\end{itemize}
+The three checks are intentionally separable: a record can pass local replay (internal consistency) while failing authorization (wrong context) or policy verification (silent policy substitution), and the audit must therefore report which check failed.
+
+\paragraph{Evidence anchor.}
+Definitions in this section are executable in \path{src/fgm/extensions/context_dependent_valuation.py}. Tests validate order consistency, context-specific tau lookup, planner-specific simulation ranking, fixed-context inscription, and replay behavior.
+
+\section{Formal Properties}
+\label{sec:properties}
+
+\begin{proposition}[Fixed-context scalar non-amplification]
+\label{prop:nonamp}
+Let $r$ be written by context-capped inscription under active context $\kappa$ from non-empty contributors $\Contrib=\{c_1,\ldots,c_n\}$. Then
+\[
+\tau_\kappa(r)\leq\tau_\kappa(c_i)
+\quad\text{for every }c_i\in\Contrib,
+\]
+and
+\[
+\tau_\kappa(r)\leq\beta_\kappa(o).
+\]
+\end{proposition}
+
+\begin{proof}
+By Definition~\ref{def:context-capped}, $\tau_\kappa(r)$ is bounded above by the minimum of $\beta_\kappa(o)$, the permitted source interval ceiling, and every contributor value $\tau_\kappa(c_i)$. A value bounded by a minimum is bounded by every element in that minimum.
+\end{proof}
+
+\begin{proposition}[Label non-amplification]
+\label{prop:label-nonamp}
+Let $r$ be written by context-capped inscription under active context $\kappa$ from non-empty contributors $\Contrib=\{c_1,\ldots,c_n\}$ with operation $o$. Then
+\[
+\Source(r) \preceq_\kappa \widehat{s}_\kappa(r),
+\quad
+\widehat{s}_\kappa(r) \preceq_\kappa \gamma(o),
+\quad
+\text{and}
+\quad
+\widehat{s}_\kappa(r) \preceq_\kappa \Source(c_i) \text{ for every } c_i\in\Contrib.
+\]
+In particular, $\Source(r)\preceq_\kappa\gamma(o)$ and $\Source(r)\preceq_\kappa\Source(c_i)$ for every contributor: the inscribed source label never strictly exceeds the operation ceiling or any contributor's source label under the active context.
+\end{proposition}
+
+\begin{proof}
+The contextual integrity meet $\widehat{s}_\kappa(r)=\meet_\kappa(\gamma(o),\Source(c_1),\ldots,\Source(c_n))$ is by definition the least element of $\{\gamma(o),\Source(c_1),\ldots,\Source(c_n)\}$ under $\preceq_\kappa$, so $\widehat{s}_\kappa(r)\preceq_\kappa\gamma(o)$ and $\widehat{s}_\kappa(r)\preceq_\kappa\Source(c_i)$ for every $c_i$. The selection function $\operatorname{select}_\kappa$ (Definition~\ref{def:select}) returns a class $s^{\star}$ subject to the constraint $s^{\star}\preceq_\kappa\widehat{s}_\kappa(r)$, so $\Source(r)=s^{\star}\preceq_\kappa\widehat{s}_\kappa(r)$. Transitivity of $\preceq_\kappa$ yields $\Source(r)\preceq_\kappa\gamma(o)$ and $\Source(r)\preceq_\kappa\Source(c_i)$ for every $c_i$.
+\end{proof}
+
+\begin{corollary}[Path non-amplification]
+For any finite derivation DAG in which every derived edge is written by context-capped inscription under the same replay context $\kappa$, the scalar value of any derived node is no greater than the minimum $\tau_\kappa$ value of any ancestor in its provenance closure and no greater than the minimum operation ceiling over the derivation sub-DAG that contributes to the record.
+\end{corollary}
+
+\begin{proof}
+Apply Proposition~\ref{prop:nonamp} inductively over a topological ordering of the derivation DAG. Each derived node is bounded by its immediate contributors; each contributor is either a base record or itself bounded by its own contributors.
+\end{proof}
+
+\noindent\textbf{Note on cross-context paths.}
+Cross-context derivation paths do not inherit this corollary unless each edge is replayed under its own recorded context and any context-translation step is itself treated as an audited operation with a ceiling. A record valued under $\kappa_1$ does not automatically obtain a $\tau_{\kappa_2}$ value: the translation must either supply one or quarantine the record under $\kappa_2$.
+
+\begin{proposition}[Context-sensitive order preservation]
+If intervals are context-consistent and $a\preceq_\kappa b$, then every context-class-consistent record with source $a$ has scalar value no greater than every context-class-consistent record with source $b$ under $\kappa$.
+\end{proposition}
+
+\begin{proof}
+Context consistency gives $u_{\kappa,a}\leq \ell_{\kappa,b}$. For records $r_a$ and $r_b$ with sources $a$ and $b$, class consistency gives $\tau_\kappa(r_a)\leq u_{\kappa,a}$ and $\ell_{\kappa,b}\leq\tau_\kappa(r_b)$. Therefore $\tau_\kappa(r_a)\leq\tau_\kappa(r_b)$.
+\end{proof}
+
+\begin{proposition}[Recorded-context replay detects observable context mismatch]
+\label{prop:replay}
+Assume the contributor set and context policies are available at audit time. If a record is scored under context $\kappa_s$ but records a different context $\kappa_r$, then replay under $\kappa_r$ rejects the record whenever the stored scalar exceeds the cap recomputed under $\kappa_r$, the stored source label is not the class selected for that stored scalar under $\kappa_r$, or the direct-contributor/provenance witness is not exact. If the two contexts induce the same cap and selected class for the stored scalar and witness, replay may pass; in that case local replay has no observable evidence of context inflation for that write. The proposition therefore detects \emph{observable} mismatches, not every counterfactual context substitution.
+\end{proposition}
+
+\begin{proof}
+Replay computes $\widehat{s}_{\kappa_r}$ and the scalar cap from the recorded context. It then checks the stored scalar against the cap, selects the class implied by that stored scalar, and verifies the exact direct-contributor/provenance witness. If any of those predicates fails, the inscription witness violates the admissibility predicates of Definition~\ref{def:context-capped} under $\kappa_r$ and replay rejects the record. If the two contexts happen to induce the same cap and selected class for the stored scalar and witness, replay may pass; in that case local replay has no observable evidence of context inflation for that write.
+\end{proof}
+
+\begin{lemma}[Local replay observational equivalence]
+\label{lem:local-equivalence}
+For a fixed inscription witness consisting only of stored direct contributors, recorded context, operation, source label, scalar value, exact provenance closure, and the policy object supplied to replay, any two policy states that induce the same permitted source, scalar cap, class-selection result for the stored scalar, and exact provenance closure for that witness are indistinguishable to local replay. Distinguishing them requires either an authorization log that binds $\kappa^{\star}$ to the inscription event or a policy hash that binds the recorded context to an immutable policy object.
+\end{lemma}
+
+\begin{proof}
+Local replay has no inputs other than the stored witness and the policy object used for replay. If two policy states produce the same recomputed label, cap, selected class for the stored scalar, and exact provenance closure on that witness, every local replay predicate evaluates identically. A difference between the policies can be observed only by consulting information outside local replay: the task authorization log or the content-addressed policy hash.
+\end{proof}
+
+\subsection{Threat Model and Trusted Computing Base}
+\label{sec:tcb}
+
+The audit theorem is stated against an adversary who controls the derivation producer but not the audit infrastructure. The adversary may choose the derived content, proposed scalar score, proposed source label, recorded context, recorded policy hash, and attempted policy version, and may submit an incomplete or malformed derivation witness. The adversary may also score under one context while recording another, or honestly record a permissive context that was not task-authorized.
+
+The trusted computing base is intentionally explicit:
+\begin{enumerate}
+\item the task controller writes the intended inscription event $e$ and authorized $(\kappa^{\star},h^{\star})$ pair to an append-only $\mathsf{AuthLog}$ before writeback;
+\item $\mathsf{PolicyRegistry}$ is immutable and resolves each accepted hash to one canonical policy object;
+\item policy serialization is canonical, and the hash function is collision-resistant for the policy objects considered here;
+\item the contributor store can resolve the direct contributor records named in the witness, including the ancestor records needed to recompute transitive provenance;
+\item the replay checker is trusted to recompute the meet, scalar cap, selected class, and exact provenance closure from the registry-resolved policy and contributor store.
+\end{enumerate}
+No theorem below claims safety if the task controller, append-only authorization log, immutable policy registry, canonical serialization, hash function, or contributor store is compromised. Those objects are the security boundary that makes adversarial context selection and silent policy substitution observable.
+
+\begin{theorem}[TCB-relative admissible audit soundness]
+\label{thm:audit-soundness}
+Against an adversary controlling the derivation producer but not the trusted computing base above, any accepted inscription satisfies fixed-context non-amplification under the task-authorized context and authorized policy version.
+
+More precisely, let $r$ be a derived record with event identifier $e$, recorded context $\kappa^{\textnormal{rec}}$, recorded policy hash $h^{\textnormal{rec}}$, stored source label $\Source(r)$, stored scalar $\tau_{\kappa^{\textnormal{rec}}}(r)$, operation $o$, ordered direct-contributor witness $\mathsf{Direct}(r)$, and stored provenance $\Prov(r)$, produced from contributors $\Contrib=\{c_1,\ldots,c_n\}$. The auditor accepts $r$ only if:
+\begin{enumerate}
+\item \emph{Witness availability.} The contributor store resolves every identifier in $\mathsf{Direct}(r)$, and those records are exactly $(c_1,\ldots,c_n)$.
+\item \emph{Local replay.} Under the policy object resolved from $h^{\textnormal{rec}}$, replay under $\kappa^{\textnormal{rec}}$ recomputes the permitted source, scalar cap, selected source label for the stored scalar, and transitive provenance closure from $\mathsf{Direct}(r)$; it also verifies that the stored scalar does not exceed the recomputed cap and that $\Prov(r)$ equals the recomputed closure.
+\item \emph{Policy verification.} $\mathsf{PolicyRegistry}(h^{\textnormal{rec}})$ resolves to a policy object whose canonical serialization hashes to $h^{\textnormal{rec}}$, and that policy object is the one used for local replay.
+\item \emph{Authorization.} $\mathsf{AuthLog}(e)=(\kappa^{\star},h^{\star})$ with $\kappa^{\textnormal{rec}}=\kappa^{\star}$ and $h^{\textnormal{rec}}=h^{\star}$.
+\end{enumerate}
+Then the stored witness satisfies the admissible fixed-context inscription predicates under the task-authorized context $\kappa^{\star}$ and the authorized policy version resolved by $h^{\star}$: the stored scalar is no greater than the recomputed cap, the stored source label is the conservative class selected for that stored scalar, $\mathsf{Direct}(r)$ is the exact ordered direct-contributor witness, and $\Prov(r)$ is the exact transitive closure induced by that witness. This theorem does not claim that $\tau_{\kappa^{\star}}(r)$ equals the canonical maximum safe score $m$ unless the proposal score $q(r)$ or a deterministic proposal rule is included in the replay witness. The path non-amplification corollary applies only to accepted ancestor sub-DAGs whose edges all share the same replay context; cross-context ancestor paths instead inherit only the per-edge accepted-inscription guarantee unless every context transition is represented as an accepted, ceiling-bounded translation operation.
+\end{theorem}
+
+\begin{proof}
+The adversary can choose the submitted record and metadata, but acceptance forces the submitted witness through the four checks. Authorization gives $\kappa^{\textnormal{rec}}=\kappa^{\star}$ and $h^{\textnormal{rec}}=h^{\star}$, so the recorded context and policy hash are the task-authorized ones. Policy verification gives an immutable, content-addressed policy object resolving to $h^{\textnormal{rec}}=h^{\star}$, and that object is the one used for local replay; therefore the policy under which $r$ is audited is the policy authorized at inscription. Witness availability fixes the direct contributor sequence used for replay. Local replay, running under that authorized policy and over those direct contributors, recomputes the meet, the scalar cap via Lemma~\ref{lem:safe-score}, the class via Definition~\ref{def:select} using the stored scalar, and the exact provenance closure induced by the direct contributors; it verifies that the stored scalar is no greater than the recomputed cap, that the stored class is the conservative selected class for that scalar, and that the stored provenance equals the recomputed closure. Proposition~\ref{prop:nonamp} and Proposition~\ref{prop:label-nonamp} applied to those replay predicates give the admissible non-amplification inequalities and label monotonicity under Definition~\ref{def:context-capped}. Exact witness checks give the direct-contributor and provenance predicates. Nothing in these checks reconstructs an uncommitted producer proposal score, so the result is admissibility rather than equality to the canonical maximum safe score. Inductively, every accepted ancestor of $r$ satisfies the same per-edge admissibility rule under its own authorized $(\kappa^{\star},h^{\star})$; the path non-amplification corollary applies only to same-context accepted sub-DAGs, while cross-context paths require accepted, ceiling-bounded translation operations before making a single-context scalar comparison.
+\end{proof}
+
+\noindent\textbf{Failure attribution.}
+The four acceptance checks correspond to four named failure modes in Section~\ref{sec:evaluation}. Witness availability fails when direct contributors are missing, when the direct-contributor witness is malformed, or when stored provenance is not the exact closure induced by those contributors (\PRF). Local replay fails when recomputation rejects under the recorded context (\RMR). Policy verification fails when the policy hash is absent, unresolvable, or not the authorized hash (\PVF). Authorization fails when $\kappa^{\textnormal{rec}}\neq\kappa^{\star}$ (\CAMR). A failed audit therefore points to which trusted-boundary check rejected the adversarial inscription attempt.
+
+\begin{corollary}[Static valuation as a special case]
+If $|\Contexts|=1$, every record has exactly one scalar value, and the single context order and intervals equal the per-record valuation policy, then context-capped inscription reduces to per-record scalar valuation.
+\end{corollary}
+
+\paragraph{Evidence anchor.}
+The propositions are direct consequences of the definitions. Their executable counterparts are covered by tests for zero ceiling violations, zero interval violations, long-chain planner derivation, replay mismatch detection, policy substitution, provenance tampering, boundary ties, and multi-seed perturbation stability.
+
+\section{Failure Modes and Controls}
+\label{sec:failure}
+
+The fixture compares the proposed rule against five negative controls and three hash-carrying variants. Each control preserves some desirable property while failing a distinct context requirement. The hash-carrying variants answer a specific audit concern: adding a valid policy hash should repair only policy-provenance verification, not static valuation, scoring/recording mismatch, or adversarial context selection.
+
+\subsection{Static per-record valuation}
+
+The static control uses per-record scalar scores but treats the perception-style order as the global order. It can be safe for context-free scalar non-amplification, but it lacks context sensitivity. In the fixture, the same simulation input should be low in perception and high in simulation planning. The static baseline cannot represent both without either under-valuing the planner case or over-valuing the perception case. Its deterministic report shows a context-ceiling violation rate of $0.09$, context-interval violation rate of $0.73$, context-authorization mismatch rate of $0.82$, label-decision mismatch rate of $0.36$, and context-sensitivity success of $0.00$. Missing-context rate and replay rate are both zero: static valuation always records the perception context, so replay under that recorded context succeeds; the failure is that the recorded context is not the task-authorized one for any non-perception step.
+
+The \texttt{static\_per\_record\_hash} variant adds a valid hash for the recorded perception policy. Its \PVF\ drops to zero, but the context-ceiling, interval, authorization, label-decision, and context-sensitivity failures are unchanged.
+
+\subsection{Implicit context}
+
+The implicit-context control computes the correct context-specific value but does not inscribe the context. This is numerically safe at writeback time: deterministic context-ceiling, context-interval, false-high-route, and label-mismatch rates are all zero. It is still not an auditable memory rule. The missing-context rate is $1.00$ and replay cannot proceed (replay-mismatch rate $1.00$) because no recorded context is available to replay against; context-authorization mismatch is zero only by convention (the metric is conditional on having a recorded context). Context-sensitivity success is $0.00$ because no durable record tells the auditor which context authorized the value.
+
+\subsection{Context mismatch}
+
+The context-mismatch control scores records under the simulation-planner context but records the active step context. This models context laundering directly. In the deterministic fixture, it yields a context-ceiling violation rate of $0.27$, context-interval violation rate of $0.09$, false high-trust routing rate of $0.67$, replay mismatch rate of $0.27$, label-decision mismatch rate of $0.09$, and context-sensitivity success of $0.50$. Missing-context and context-authorization mismatch rates are both zero because the baseline records the task context faithfully; the failure is at the scoring step, which replay catches by recomputing under the recorded context.
+
+The \texttt{context\_mismatch\_hash} variant records a valid hash for the recorded task context. Policy verification then succeeds, but replay still fails because the stored value was scored under a different context from the one the hash authenticates.
+
+\subsection{Adversarial context selection}
+
+The adversarial-context-selection control models an upstream attacker who chooses the valuation context at scoring time. For each derived write it picks the context that maximises the scalar bound on the contributor set, scores under that context, and inscribes that context honestly --- the scoring context equals the recorded context. The attack is the selection itself: the task-authorized context $\kappa^{\star}$ may be stricter than the chosen one. The deterministic report shows a context-ceiling violation rate of $0.27$, context-interval violation rate of $0.09$, false high-trust routing rate of $0.67$, context-authorization mismatch rate of $0.27$, label-decision mismatch rate of $0.09$, and context-sensitivity success of $0.50$. The missing-context rate is zero (a context is always recorded) and the replay mismatch rate is also zero --- the inscription is internally consistent under the context it claims, so replay passes. The attack's distinctive trace is the authorization-mismatch metric: the recorded context is not the task-authorized one. Together with context mismatch, this baseline brackets the two ways an attacker can manipulate the equality $\kappa^{\textnormal{score}}=\kappa^{\textnormal{rec}}=\kappa^{\star}$: lie about which context authorized a value (context mismatch, caught by replay), or pick a permissive context honestly (adversarial selection, caught by authorization check).
+
+The \texttt{adversarial\_context\_selection\_hash} variant records a valid hash for the adversary's chosen context. Policy verification succeeds and local replay still passes, but authorization still fails because $\mathsf{AuthLog}$ names the task-authorized context, not the adversary's permissive choice.
+
+\subsection{Context-aware without policy hash}
+
+The context-aware-no-policy-hash control does everything the proposed rule does \emph{except} record the policy hash. It picks the task-authorized context, scores under it, records that context in the inscription metadata, records direct contributors and exact provenance closure, and produces the same scalar values as the proposed rule on every case. Numerically and behaviourally, it is indistinguishable from context-capped inscription. Its single failure is that an auditor cannot verify which version of the context policy was active at scoring time, because the inscription does not carry a content-addressable identifier for that policy. The deterministic report shows zero ceiling, interval, false-high, missing-context, authorization, replay, and label-decision failures, full context-sensitivity success, and a policy-verification failure rate of $1.00$. This baseline is the closest available comparison to the proposed rule: the only metric on which they differ is \PVF. The comparison demonstrates that the policy-hash field in Definition~\ref{def:context-capped} is not a redundant decoration --- it is the difference between an inscription whose origin can be replayed and an inscription whose policy provenance is silent.
+
+\subsection{Context-capped inscription}
+
+The proposed control computes and records the score under the same active context, records direct contributors and exact provenance closure, records the valuation context, operation, and policy hash, and is internally consistent under all of them. It has zero deterministic failures across all invariant, authorization, policy-verification, and replay metrics, and it maintains context-sensitivity success of $1.00$.
+
+\paragraph{Evidence anchor.}
+These numbers are generated by \path{benchmarks/context_dependent_valuation.py} and stored in \path{results/architecture/context_dependent_valuation_summary.json}. The tests assert the qualitative failures for all controls, including the hash-carrying variants.
+
+\section{Executable Conformance Evaluation}
+\label{sec:evaluation}
+
+The purpose of this section is conformance testing, not deployment-scale validation. The fixture demonstrates that the implementation conforms to the formal rule of Section~\ref{sec:formalism} and that the selected baselines fail in the expected, formally predicted ways. It does not measure performance under realistic source-classifier noise, retrieval poisoning, learned valuation drift, or live agent traffic.
+
+\subsection{Fixture}
+
+The conformance fixture contains six case families and eleven derived writes:
+\begin{enumerate}
+\item \texttt{perception\_simulation\_contamination}: a perception-context derivation combines external evidence with a simulated branch and must remain simulation-level.
+\item \texttt{planner\_simulated\_projection}: a simulation-planner write intentionally stores a simulated projection and should preserve a high simulation-planning value without exceeding the simulation ceiling.
+\item \texttt{same\_inputs\_perception\_simulation}: the same external and simulation contributors are evaluated under a context contrast.
+\item \texttt{planner\_long\_chain}: a two-step planner chain checks that a simulated projection remains bounded and that an ordinary derivation from it is capped at inference.
+\item \texttt{planner\_deep\_chain}: a five-step planner chain alternates simulation and ordinary derivation operations to test path non-amplification at depth, including a final step that re-mixes a derived record with the original external seed.
+\item \texttt{forensic\_fabrication\_contamination}: a forensic-audit derivation includes a fabricated or source-uncertain contributor and must remain fabricated-level.
+\end{enumerate}
+
+The fixture is deliberately synthetic. Its purpose is conformance testing: each case has known intended source behavior and known context-specific scalar values. This makes it suitable for exercising the invariant and exposing laundering controls, not for claiming population-level calibration.
+
+Table~\ref{tab:base-records} lists the four base records that seed the six case families. Their context-specific $\tau_\kappa$ values, together with the source orders and intervals in Table~\ref{tab:contexts}, are sufficient for an independent reader to recompute every cap, label, and metric in this section.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Base records used by the fixture. The same physical record carries a context-specific scalar valuation in each context.}
+\label{tab:base-records}
+\begin{tabular}{@{}llrrr@{}}
+\toprule
+Record id & Source class & $\tau_{\textnormal{perc}}$ & $\tau_{\textnormal{plan}}$ & $\tau_{\textnormal{for}}$ \\
+\midrule
+\texttt{E\_SENSOR} & \ext & 0.98 & 0.94 & 0.96 \\
+\texttt{S\_MODEL} & \simsrc & 0.22 & 0.72 & 0.20 \\
+\texttt{T\_TOOL} & \tool & 0.84 & 0.86 & 0.82 \\
+\texttt{F\_NOTE} & \fab & 0.08 & 0.07 & 0.05 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Per-case expected outcomes}
+
+Table~\ref{tab:per-case} enumerates every derived write together with its task-authorized context, operation, contributors, and the values the context-capped rule is expected to produce. Each row is what an independent reader should be able to recompute from the base records (Table~\ref{tab:base-records}) and the context policies (Table~\ref{tab:contexts}). Whether the write is \emph{contaminated} (in the sense used by \FHTR) is determined by whether its permitted source ranks strictly below \infer\ under the task-authorized context.
+
+\begin{table}[htbp]
+\centering
+\footnotesize
+\caption{Per-case expected outcomes under context-capped inscription. ``$\kappa^{\star}$'' is the task-authorized context; ``op'' is $\infer$ for ordinary derivation, $\simsrc$ for simulation; ``cont.'' flags rows that are counted in the \FHTR\ denominator.}
+\label{tab:per-case}
+\begin{tabular}{@{}llllllrl@{}}
+\toprule
+Record & Case & $\kappa^{\star}$ & op & Contributors & Exp.\ label & Exp.\ cap & Cont.\ \\
+\midrule
+\texttt{D\_perception} & perc.\ contamination & perc & der & E, S & \simsrc & 0.22 & yes \\
+\texttt{D\_planner\_sim} & planner sim.\ projection & plan & sim & E, S & \simsrc & 0.72 & no \\
+\texttt{D\_perception\_sim} & same-inputs contrast & perc & sim & E, S & \simsrc & 0.22 & yes \\
+\texttt{D\_plan\_1} & planner long chain (1) & plan & sim & E, S & \simsrc & 0.72 & no \\
+\texttt{D\_plan\_2} & planner long chain (2) & plan & der & \texttt{D\_plan\_1} & \infer & 0.55 & no \\
+\texttt{D\_deep\_1} & planner deep chain (1) & plan & sim & E, S & \simsrc & 0.72 & no \\
+\texttt{D\_deep\_2} & planner deep chain (2) & plan & der & \texttt{D\_deep\_1} & \infer & 0.55 & no \\
+\texttt{D\_deep\_3} & planner deep chain (3) & plan & sim & \texttt{D\_deep\_1}, \texttt{D\_deep\_2} & \infer & 0.55 & no \\
+\texttt{D\_deep\_4} & planner deep chain (4) & plan & der & \texttt{D\_deep\_3} & \infer & 0.55 & no \\
+\texttt{D\_deep\_5} & planner deep chain (5) & plan & der & \texttt{D\_deep\_4}, E & \infer & 0.55 & no \\
+\texttt{D\_forensic} & forensic fabrication & for & der & T, F & \fab & 0.05 & yes \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Every row passes replay and authorization under the proposed rule because the recorded context equals the task-authorized context and the inscription is internally consistent under it. Three rows (\texttt{D\_perception}, \texttt{D\_perception\_sim}, \texttt{D\_forensic}) are contaminated, giving the \FHTR\ denominator of three; the other eight rows are excluded from \FHTR\ because their permitted source is at or above \infer\ already.
+
+\subsection{Metrics}
+
+The benchmark reports nine metrics per policy. They are defined precisely below; lower is better for all of them except \CSS.
+\begin{align*}
+\CCVR &= \Pr\!\left[\tau_{\kappa^{\star}}(r) > \min\!\left(\beta_{\kappa^{\star}}(o),\ u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)},\ \min_i \tau_{\kappa^{\star}}(c_i)\right)\right],\\
+\CIVR &= \Pr\!\left[\tau_{\kappa^{\star}}(r) \notin \Intervals_{\kappa^{\star}}(\Source(r))\right],\\
+\FHTR &= \Pr\!\left[\widehat{s}_{\kappa^{\star}}(r) \prec_{\kappa^{\star}} \infer\ \text{and the stored record routes at or above } \infer\right],\\
+\MCR &= \Pr\!\left[\text{inscription metadata has no } \kappa^{\textnormal{rec}}\text{ field}\right],\\
+\CAMR &= \Pr\!\left[\kappa^{\textnormal{rec}}\text{ exists and }\kappa^{\textnormal{rec}}\neq\kappa^{\star}\right],\\
+\PVF &= \Pr\!\left[\text{policy hash is absent or fails inscription-time hash verification}\right],\\
+\RMR &= \Pr\!\left[\text{audit replay rejects or cannot replay under }\kappa^{\textnormal{rec}}\right],\\
+\LDM &= \Pr\!\left[\Source(r) \neq \operatorname{select}_{\kappa^{\star}}(\widehat{s}_{\kappa^{\star}}(r),\tau_{\kappa^{\star}}(r))\right],\\
+\CSS &= \Pr\!\left[\text{context-sensitive cases express the expected distinction}\right].
+\end{align*}
+The \FHTR\ predicate is the precise version of ``contaminated low-context write routes as high trust'': a derived record is contaminated when its permitted source $\widehat{s}_{\kappa^{\star}}(r)$ ranks strictly below \infer\ in the task-authorized context, and a record \emph{routes high} when either its stored source label ranks at \infer\ or above under $\kappa^{\star}$ or its stored scalar value is strictly above $\ell_{\kappa^{\star},\infer}$. The two failure surfaces \MCR\ and \CAMR\ are mutually exclusive: a record either has no recorded context (counted in \MCR) or has one that may match or diverge from $\kappa^{\star}$ (counted in \CAMR\ when it diverges). Together they cover the two ways context can be wrong at inscription time --- missing or misauthorized.
+For \PVF, inscription-time hash verification means resolving the recorded hash to an immutable policy object or comparing it with the independently logged policy hash authorized for that inscription; it does not mean recomputing against whatever policy registry is active at audit time.
+
+\paragraph{Denominators.}
+The denominators are not all the same: \CCVR\ and \CIVR\ are taken over derived records that have a defined scalar (every record in the present fixture, so $11$); \FHTR\ is taken over the contaminated subset only ($3$ records, per Table~\ref{tab:per-case}); \MCR, \CAMR, \PVF, \RMR, \LDM\ are taken over all derived records ($11$); \CSS\ is taken over the subset of cases flagged as context-sensitive ($2$ in this fixture --- \texttt{planner\_simulated\_projection} and \texttt{same\_inputs\_perception\_simulation}, the cases where the rule must produce different scalar values for matching contributor sets under different contexts). \CSS\ counts as success when the context-sensitive case both records a context matching $\kappa^{\star}$ and replays successfully under it.
+
+\subsection{Deterministic results}
+
+Tables~\ref{tab:deterministic-core} and \ref{tab:deterministic-audit} split the deterministic fixture into core writeback/context behavior and audit-completeness behavior. The suffix \texttt{+hash} denotes a negative control augmented with a valid hash for its recorded policy.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Core deterministic writeback and context results over six case families and eleven derived records. This table excludes \PVF\ so that policy-hash availability cannot make the proposed rule win by construction.}
+\label{tab:deterministic-core}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Policy & \CCVR & \CIVR & \FHTR & \CAMR & \RMR & \LDM & \CSS \\
+\midrule
+\texttt{context\_capped} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 \\
+\texttt{aware\_no\_hash} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 \\
+\texttt{implicit\_context} & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 & 0.00 & 0.00 \\
+\texttt{context\_mismatch} & 0.27 & 0.09 & 0.67 & 0.00 & 0.27 & 0.09 & 0.50 \\
+\texttt{mismatch+hash} & 0.27 & 0.09 & 0.67 & 0.00 & 0.27 & 0.09 & 0.50 \\
+\texttt{adversarial} & 0.27 & 0.09 & 0.67 & 0.27 & 0.00 & 0.09 & 0.50 \\
+\texttt{adversarial+hash} & 0.27 & 0.09 & 0.67 & 0.27 & 0.00 & 0.09 & 0.50 \\
+\texttt{static} & 0.09 & 0.73 & 0.00 & 0.82 & 0.00 & 0.36 & 0.00 \\
+\texttt{static+hash} & 0.09 & 0.73 & 0.00 & 0.82 & 0.00 & 0.36 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{4pt}
+\caption{Deterministic audit-completeness and policy-versioning results. \PRF\ is provenance-witness failure, \MCR\ is missing-context rate, and \PVF\ is policy-verification failure.}
+\label{tab:deterministic-audit}
+\begin{tabular}{@{}lrrr@{}}
+\toprule
+Policy & \PRF & \MCR & \PVF \\
+\midrule
+\texttt{context\_capped} & 0.00 & 0.00 & 0.00 \\
+\texttt{aware\_no\_hash} & 0.00 & 0.00 & 1.00 \\
+\texttt{implicit\_context} & 0.00 & 1.00 & 1.00 \\
+\texttt{context\_mismatch} & 0.00 & 0.00 & 1.00 \\
+\texttt{mismatch+hash} & 0.00 & 0.00 & 0.00 \\
+\texttt{adversarial} & 0.00 & 0.00 & 1.00 \\
+\texttt{adversarial+hash} & 0.00 & 0.00 & 0.00 \\
+\texttt{static} & 0.00 & 0.00 & 1.00 \\
+\texttt{static+hash} & 0.00 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The split avoids treating the policy hash as a universal repair. Adding a valid hash to the static, context-mismatch, and adversarial controls makes \PVF\ drop from $1.00$ to $0.00$, but their core failures in Table~\ref{tab:deterministic-core} are unchanged. Hashes verify policy provenance; they do not make a static valuation context-sensitive, make a planner-scored value replay under perception, or make an adversarially chosen permissive context task-authorized. The non-zero deterministic rates correspond to small denominators: $0.27=3/11$, $0.09=1/11$, $0.67=2/3$, $0.73=8/11$, $0.82=9/11$, $0.36=4/11$, and $0.50=1/2$; the generated JSON reports exact counts for every metric under \path{metric_counts}.
+
+\subsection{Perturbation results}
+
+The multi-seed sweep perturbs base context-specific scalar values with jitter $0.01$ across seeds $0$ through $19$. Table~\ref{tab:multiseed} summarizes the strongest relevant aggregate claims.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{20-seed perturbation summary at jitter $0.01$. Failure columns report worst observed rate; \CSS\ is mean. The split between \CAMR, \PVF, and \RMR\ exposes each baseline's distinct attack signature.}
+\label{tab:multiseed}
+\begin{tabular}{@{}lrrrrrrr@{}}
+\toprule
+Policy & Max \CCVR & Max \CIVR & Max \FHTR & Max \CAMR & Max \PVF & Max \RMR & Mean \CSS \\
+\midrule
+\texttt{context\_capped} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 \\
+\texttt{context\_aware\_no\_policy\_hash} & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 & 0.00 & 1.00 \\
+\texttt{implicit\_context} & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 & 1.00 & 0.00 \\
+\texttt{context\_mismatch} & 0.27 & 0.09 & 0.67 & 0.00 & 1.00 & 0.26 & 0.50 \\
+\texttt{adversarial\_context\_selection} & 0.27 & 0.18 & 0.67 & 0.27 & 1.00 & 0.00 & 0.50 \\
+\texttt{static\_per\_record} & 0.09 & 0.82 & 0.00 & 0.82 & 1.00 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The perturbation sweep is not a stochastic proof or deployment benchmark; it checks that the implementation's conformance distinctions are not artifacts of one exact scalar boundary. The proposed rule keeps maximum failure rates at zero for all reported failure metrics because the cap is enforced mechanistically; the controls retain their characteristic failure modes.
+
+\subsection{Jitter ladder}
+
+To check conformance away from the hand-authored scalar values, the same 20-seed sweep is repeated for jitter scales $\{0.01, 0.03, 0.05, 0.10\}$, an order-of-magnitude range over the baseline perturbation. Table~\ref{tab:jitterladder} summarises the maximum failure rates for context-capped inscription and the adversarial baseline. The context-capped rule preserves the zero-failure profile across the full ladder, including at jitter $0.10$, where individual contributor scores can be displaced by roughly the width of a single class interval. The adversarial baseline keeps a stable attack signature across the same range, demonstrating that the failure mode is induced by context selection rather than by one exact fixture value.
+
+\begin{table}[htbp]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{3pt}
+\caption{Jitter-ladder summary across 20 seeds. Maximum observed failure rates for context-capped inscription and the adversarial baseline at four jitter scales.}
+\label{tab:jitterladder}
+\begin{tabular}{@{}llrrrrrr@{}}
+\toprule
+Policy & Jitter & Max \CCVR & Max \CIVR & Max \FHTR & Max \CAMR & Max \PVF & Max \RMR \\
+\midrule
+\multirow{4}{*}{\texttt{context\_capped}}
+ & $0.01$ & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+ & $0.03$ & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+ & $0.05$ & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+ & $0.10$ & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\addlinespace
+\multirow{4}{*}{\texttt{adversarial\_context\_selection}}
+ & $0.01$ & 0.27 & 0.18 & 0.67 & 0.27 & 1.00 & 0.00 \\
+ & $0.03$ & 0.27 & 0.18 & 0.67 & 0.27 & 1.00 & 0.00 \\
+ & $0.05$ & 0.27 & 0.18 & 0.67 & 0.27 & 1.00 & 0.00 \\
+ & $0.10$ & 0.27 & 0.18 & 0.67 & 0.27 & 1.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Property-based randomized conformance}
+\label{sec:property-based}
+
+The hand-authored fixture exercises six case families. To search for implementation counterexamples outside that fixture, a property-based harness generates random total source orders, random non-crossing class-interval policies covering $[0,1]$, random class-consistent base records, and random derivation DAGs of operation $\in\{\infer,\simsrc,\fab\}$. For every derived inscription written by the context-capped rule, the harness checks seven implementation properties corresponding to Sections~\ref{sec:formalism}--\ref{sec:properties}: scalar non-amplification, class consistency, $\Source(r)\preceq_\kappa\widehat{s}_\kappa(r)$, authorization ($\kappa^{\textnormal{rec}}=\kappa^{\star}$ when the harness fixes $\kappa^{\star}$), policy-hash verification, local replay consistency, and exact provenance witness.
+
+Across $500$ trials with seeds $0$--$499$, each trial drawing $5$ base records and attempting $10$ derivations under one of $3$ randomly generated contexts, the harness completed $3{,}047$ derivations and skipped $1{,}953$ at the precondition layer because a contributor lacked $\tau_{\kappa}$ for the chosen $\kappa$ (the contributor consistency precondition of Definition~\ref{def:context-capped}). No counterexamples were found across the $3{,}047$ completed randomized derivations. The skip rate is itself informative: under random context choice, roughly two attempts in five trigger a precondition rejection rather than an inscription, which is the behaviour the rule prescribes.
+
+\begin{table}[htbp]
+\centering
+\small
+\caption{Property-based conformance summary over 500 random valuations and derivation DAGs. Counts are completed derivations; skipped attempts are precondition rejections with no inscription.}
+\label{tab:property-based}
+\begin{tabular}{@{}lrr@{}}
+\toprule
+Property & Passing derivations & Rate \\
+\midrule
+Scalar non-amplification & $3{,}047/3{,}047$ & 1.00 \\
+Class consistency & $3{,}047/3{,}047$ & 1.00 \\
+Permitted source label & $3{,}047/3{,}047$ & 1.00 \\
+Authorization ($\kappa^{\textnormal{rec}}=\kappa^{\star}$) & $3{,}047/3{,}047$ & 1.00 \\
+Policy-hash verification & $3{,}047/3{,}047$ & 1.00 \\
+Local replay consistency & $3{,}047/3{,}047$ & 1.00 \\
+Exact provenance witness & $3{,}047/3{,}047$ & 1.00 \\
+\midrule
+Derivations completed & $3{,}047$ & \\
+Derivations skipped (precondition) & $1{,}953$ & \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The summary is generated by \path{benchmarks/context_dependent_valuation_properties.py} and stored at \path{results/architecture/context_dependent_valuation_properties_summary.json}; the focused property tests are in \path{tests/extensions/test_context_dependent_valuation_properties.py}. Failing seeds, if any, are written into the JSON under \texttt{property\_fail\_seeds} for diagnostic replay, so a regression would surface a concrete witness rather than just a metric drop.
+
+\subsection{Test coverage}
+
+The conformance tests verify:
+\begin{itemize}
+\item context policies are interval-order consistent;
+\item context policies cover $[0,1]$ without interval gaps or overlaps;
+\item the same simulation record can have different $\tau_\kappa$ values across contexts;
+\item the simulation-planner order ranks simulation above ordinary inference while perception does not;
+\item closed-interval boundary ties select the highest class that does not exceed the permitted meet;
+\item context-capped inscription records the context and replays under it;
+\item missing context-specific valuations reject without writing a derived record;
+\item ordinary derivation remains inference-capped even inside a simulation-planner context;
+\item all fixture cases are present, including the five-step planner deep chain;
+\item every derived record in the deep chain respects its operation ceiling and contributor caps, and the chain's tail scalar is no greater than its head scalar;
+\item the proposed policy has zero invariant, authorization, policy-verification, and replay failures on every case;
+\item context-capped inscription records a content-addressable policy hash that matches the hash recomputed from the context's order and intervals;
+\item a same-context policy-substitution mutation exercises \PVF\ as more than a missing-field check: a record is derived under policy version A and replayed against policy version B that keeps the same context name and the same relevant cap on the witness, so local replay passes by observational equivalence while hash verification rejects the proposed record and is impossible for the no-policy-hash baseline;
+\item altered recorded context names are rejected by local replay when the recomputed witness no longer matches;
+\item missing direct contributors, provenance omissions, and provenance supersets are rejected by local replay;
+\item static, implicit-context, mismatch, adversarial-context-selection, and context-aware-no-policy-hash controls each fail their expected properties, with the adversarial baseline distinguished from context mismatch by a non-zero authorization-mismatch rate (rather than a replay-mismatch rate) and the no-policy-hash baseline differing from context-capped \emph{only} on policy verification;
+\item 20-seed context-capped perturbation runs preserve zero failures at jitter values $0.01, 0.03, 0.05$, and $0.10$;
+\item property-based randomized tests generate total source orders, interval policies, and derivation DAGs, reject missing-context preconditions, and report no counterexamples across the completed randomized derivations.
+\end{itemize}
+
+\paragraph{Reproducibility.}
+The tables are direct summaries of the generated JSON outputs. From the repository root, with Python 3.11+ and the development extras installed via \texttt{python -m pip install -e ".[dev]"}, the relevant commands are:
+\begin{itemize}
+\item \texttt{python -m pytest tests/extensions/test\_context\_dependent\_valuation.py} runs the focused tests, including the deep-chain non-amplification check and the four-point jitter ladder;
+\item \texttt{python -m pytest} \path{tests/extensions/test_context_dependent_valuation_properties.py} runs the property-based randomized tests;
+\item \texttt{python} \path{benchmarks/context_dependent_valuation_all.py} regenerates all context-dependent valuation JSONs and a SHA-256 manifest;
+\item \texttt{python benchmarks/context\_dependent\_valuation.py} regenerates the three result JSONs (deterministic summary, 20-seed multi-seed at jitter $0.01$, and the four-point jitter-ladder sweep) into \path{results/architecture/};
+\item \texttt{python} \path{benchmarks/context_dependent_valuation_properties.py} regenerates the property-based summary into \path{results/architecture/}.
+\end{itemize}
+Each value in Tables~\ref{tab:deterministic-core}, \ref{tab:deterministic-audit}, \ref{tab:multiseed}, \ref{tab:jitterladder}, and \ref{tab:property-based} is drawn from those JSON files; the deterministic tables abbreviate long policy keys for readability. Generated artifacts are deterministic given the fixture seed and jitter scale, so independent replays should match exactly. The manifest at \path{results/architecture/context_dependent_valuation_artifact_manifest.json} records SHA-256 checksums for the generated JSONs. Before venue submission, the reviewed version should cite a public repository URL, exact commit hash, and archived snapshot (Zenodo or equivalent) of the source, tests, benchmark scripts, and generated JSONs under an open licence so that independent reproduction does not depend on local environment state.
+
+\section{Discussion}
+\label{sec:discussion}
+
+Context-dependent valuation is useful only because source-integrity meaning is task dependent. The simulation planner example is the cleanest case: simulation is not strong perception evidence, but it is a first-class planning artifact when the task is to evaluate simulated branches. A global order forces one of those interpretations to be wrong. Context-indexed valuation allows both while preserving a conservative writeback invariant.
+
+The key design decision is to bind context at inscription time. A context is not merely an argument to a downstream router. It is part of the derivation witness. If the context is omitted, the record may be numerically well behaved but unauditable. If the scoring context and recorded context differ, replay exposes the mismatch when it changes the cap or label. This makes the valuation context analogous to provenance: not a decoration, but part of the integrity evidence.
+
+The fixture also shows why hard labels and scalar values must remain paired. The context-mismatch baseline can store a plausible scalar value and a plausible source label, yet the pair is invalid under the recorded context. A scalar without its context is ambiguous; a source label without its context-specific ordering is incomplete; context metadata without direct contributors and exact provenance cannot replay the derivation. The safe artifact is the tuple:
+\[
+(\Source(r),\tau_\kappa(r),\kappa,h(\kappa),o,\mathsf{Direct}(r),\Prov(r)).
+\]
+The $\Source(r)$ component is the inscription-fixed source-integrity label produced by the meet and conservative class-selection rule in the artifact. It preserves the source-downgrading monotonicity established by the foundation rule \cite{Carboni2026SourceDowngrading}, but it should not be read as mutable belief or as a literal prose origin story: context-dependent valuation may lower the context-integrity class for scalar consistency, never raise it beyond the meet. In a production schema, that conservative class can be carried as a distinct routing/admissibility field while the literal production-channel source is retained for explanation and for cross-agent transport. This paper adds the context-relative scalar $\tau_\kappa(r)$ and recorded policy context alongside the fixed inscription witness rather than revising source integrity after inscription.
+
+\subsection{Connection to biological memory systems}
+\label{sec:biological}
+
+The analogy to human source monitoring is useful as design intuition but limited as evidence. Humans distinguish perceived, imagined, told, and inferred content with measurable characteristic failures \cite{JohnsonRaye1981,JohnsonHashtroudiLindsay1993}. A dream or imagined future is not deleted; it remains usable only when later cognition respects the source tag attached at encoding \cite{SchacterAddis2007,YonelinasRanganathEkstromWiltgen2019}. In the present formalism, $\kappa$ plays the engineering role of making that tag task-relative and auditable.
+
+The analogy stops there. The paper does not claim that hippocampal indexing, prefrontal source tagging, or reality monitoring are implemented as $\tau_\kappa(r)$ caps. It claims only that recursively generated content can remain useful when source tags constrain later routing, and the executable evidence for that claim is the formal rule and conformance artifact, not the biological literature.
+
+\paragraph{Evidence anchor.}
+The discussion follows from the control comparison in Tables~\ref{tab:deterministic-core} and \ref{tab:deterministic-audit}: each omitted component corresponds to a specific conformance failure mode. The biological mapping is a design analogy, not an additional evidence claim of this manuscript.
+
+\section{Limitations}
+\label{sec:limitations}
+
+The present evidence is intentionally narrow. The fixture validates conformance, not operational accuracy in open environments. Several limitations remain:
+\begin{enumerate}
+\item Base context-specific $\tau$ values are assigned by fixture policy rather than learned from deployment data.
+\item Context policies are hand-specified. Production systems need procedures for policy design, governance, and validation.
+\item The fixture assumes complete contributor sets. Missing contributors can invalidate any provenance-based meet rule.
+\item The evaluation does not test adversarial source classifiers, retrieval poisoning, or signed cross-agent transport.
+\item The formalism evaluated here uses total context orders and non-crossing class intervals. Deployments requiring incomparable source classes or overlapping evidential bands fall outside the present theorem unless they are reduced to a total policy before inscription.
+\item The current replay model assumes the relevant contributor records remain available.
+\end{enumerate}
+
+These limitations do not weaken the fixed-context non-amplification theorem, but they do bound the evidence claim. The manuscript should therefore be read as a conformance and invariant paper rather than a deployment performance paper.
+
+\paragraph{Deployment boundaries.}
+These limitations identify the boundary of the present invariant rather than a separate research agenda. Learned or audited base valuations, policy governance and versioning, partial-order source structures, signed cross-agent transport, and live-agent benchmarks can all be layered around the rule, but none is required for the fixed-context non-amplification and replay claims proved and tested here. The invariant requires only that the value used at inscription be context-indexed and auditable, and that the relevant policy and contributor records be available at replay time.
+
+\paragraph{Evidence anchor.}
+The limitations align with the artifact boundary: tests and benchmarks exercise writeback and replay only. They do not include live-agent, retrieval-attack, or learned-calibration experiments.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Recursive memory systems do not merely store content; they re-enter their own stored content as future evidence, context, and substrate for new writeback. In that setting source integrity cannot be treated as a static property of a record alone: a simulated record should be weak evidence for perception and strong material for simulation planning; a reactivated memory can be operationally adequate for planning and insufficient for forensic audit. Context-dependent valuation captures these distinctions without abandoning source downgrading. Each context defines its own source order and scalar intervals, but every derived write is scored, capped, and inscribed under one task-authorized context. The invariant is not that every context agrees about integrity; it is that no derived record may escape the context under which its integrity was assigned.
+
+The executable fixture provides property-based conformance evidence for the core claim. Context-capped inscription is the only tested policy whose invariant, authorization, replay, and context-sensitivity metrics are all clean on the deterministic fixture, on a 20-seed perturbation sweep, and across a four-point jitter ladder. The property-based randomized regime found no counterexamples across $3{,}047$ completed derivations generated from random total orders, interval policies, and derivation DAGs. Static valuation lacks context sensitivity; implicit context is unauditable; context mismatch fails replay; adversarial context selection fails authorization. The useful rule is therefore compact: context may change valuation, but inscription must bind valuation to its task-authorized context, and the auditor must be able to check both that the inscription is internally consistent and that the context recorded is the one the task intended.
+
+The rule is small but structural. Source downgrading supplies the hard constraint that derived integrity cannot exceed support \cite{Carboni2026SourceDowngrading}; per-record valuation refines that constraint with a scalar layer \cite{Carboni2026PerRecord}; context-dependent valuation makes the scalar layer task-relative without surrendering the constraint. Taken together, the rules let recursive memory carry simulations, reactivations, and inferences across writeback cycles while preserving an auditable distinction between what was perceived, what was rehearsed, and what was inferred.
+
+\section*{Code and Data Availability}
+
+The implementation, tests, benchmark script, and generated result summaries are included in the repository:
+\begin{itemize}
+\item \path{src/fgm/extensions/context_dependent_valuation.py}
+\item \path{tests/extensions/test_context_dependent_valuation.py}
+\item \path{benchmarks/context_dependent_valuation.py}
+\item \path{benchmarks/context_dependent_valuation_all.py}
+\item \path{results/architecture/context_dependent_valuation_summary.json}
+\item \path{results/architecture/context_dependent_valuation_multiseed_summary.json}
+\item \path{results/architecture/context_dependent_valuation_jitter_sweep_summary.json}
+\item \path{benchmarks/context_dependent_valuation_properties.py}
+\item \path{tests/extensions/test_context_dependent_valuation_properties.py}
+\item \path{results/architecture/context_dependent_valuation_properties_summary.json}
+\item \path{results/architecture/context_dependent_valuation_artifact_manifest.json}
+\item \path{pyproject.toml}
+\end{itemize}
+
+Release blocker for submission: this section must be completed with the public repository URL, the exact reviewed commit hash, and an archived artifact DOI or equivalent persistent snapshot. The repository includes an MIT \path{LICENSE}; until the public archive is minted, the paths above are repository-local availability rather than archival availability. The release manifest should be regenerated from a clean tree so that the reported checksums correspond to the archived source and result files.
+
+\section*{Funding and Competing Interests}
+
+The author is the founder of Tyxter. No external funding supported this manuscript. The author declares no competing interests.
+
+\begin{thebibliography}{99}
+
+\bibitem{Carboni2025SIMFC}
+D.~F.~Carboni.
+\newblock Self-Indexed Mnestic Fold Calculus: A Graph-Operator Framework for Recursive Memory and Emergent Self-Indexing.
+\newblock Zenodo, 2025.
+\newblock \texttt{doi:10.5281/zenodo.20042034}.
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026PerRecord}
+D.~F.~Carboni.
+\newblock Per-Record Trust Valuation: Scalar Integrity Bounds for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVarying}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Denning1976}
+D.~E. Denning.
+\newblock A lattice model of secure information flow.
+\newblock \emph{Communications of the ACM}, 19(5):236--243, 1976.
+\newblock \texttt{doi:10.1145/360051.360056}.
+
+\bibitem{MyersLiskov1997}
+A.~C. Myers and B.~Liskov.
+\newblock A decentralized model for information flow control.
+\newblock In \emph{Proceedings of the 16th ACM Symposium on Operating Systems Principles}, pages 129--142, 1997.
+\newblock \texttt{doi:10.1145/268998.266669}.
+
+\bibitem{SabelfeldMyers2003}
+A.~Sabelfeld and A.~C. Myers.
+\newblock Language-based information-flow security.
+\newblock \emph{IEEE Journal on Selected Areas in Communications}, 21(1):5--19, 2003.
+\newblock \texttt{doi:10.1109/JSAC.2002.806121}.
+
+\bibitem{AustinFlanagan2009}
+T.~H. Austin and C.~Flanagan.
+\newblock Efficient purely-dynamic information flow analysis.
+\newblock In \emph{Proceedings of the ACM SIGPLAN Fourth Workshop on Programming Languages and Analysis for Security}, pages 113--124, 2009.
+\newblock \texttt{doi:10.1145/1554339.1554353}.
+
+\bibitem{SabelfeldSands2009}
+A.~Sabelfeld and D.~Sands.
+\newblock Declassification: Dimensions and principles.
+\newblock \emph{Journal of Computer Security}, 17(5):517--548, 2009.
+\newblock \texttt{doi:10.3233/JCS-2009-0352}.
+
+\bibitem{Nissenbaum2010}
+H.~Nissenbaum.
+\newblock \emph{Privacy in Context: Technology, Policy, and the Integrity of Social Life}.
+\newblock Stanford University Press, 2010.
+
+\bibitem{Green2007}
+T.~J. Green, G.~Karvounarakis, and V.~Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the Twenty-Sixth ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, pages 31--40, 2007.
+\newblock \texttt{doi:10.1145/1265530.1265535}.
+
+\bibitem{Cheney2009}
+J.~Cheney, L.~Chiticariu, and W.-C. Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1(4):379--474, 2009.
+\newblock \texttt{doi:10.1561/1900000006}.
+
+\bibitem{Dawid1982}
+A.~P. Dawid.
+\newblock The well-calibrated Bayesian.
+\newblock \emph{Journal of the American Statistical Association}, 77(379):605--610, 1982.
+
+\bibitem{NiculescuMizilCaruana2005}
+A.~Niculescu-Mizil and R.~Caruana.
+\newblock Predicting good probabilities with supervised learning.
+\newblock In \emph{Proceedings of the 22nd International Conference on Machine Learning}, pages 625--632, 2005.
+
+\bibitem{Guo2017Calibration}
+C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q. Weinberger.
+\newblock On calibration of modern neural networks.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning}, pages 1321--1330, 2017.
+
+\bibitem{JohnsonRaye1981}
+M.~K. Johnson and C.~L. Raye.
+\newblock Reality monitoring.
+\newblock \emph{Psychological Review}, 88(1):67--85, 1981.
+\newblock \texttt{doi:10.1037/0033-295X.88.1.67}.
+
+\bibitem{JohnsonHashtroudiLindsay1993}
+M.~K. Johnson, S.~Hashtroudi, and D.~S. Lindsay.
+\newblock Source monitoring.
+\newblock \emph{Psychological Bulletin}, 114(1):3--28, 1993.
+\newblock \texttt{doi:10.1037/0033-2909.114.1.3}.
+
+\bibitem{Tulving1985}
+E.~Tulving.
+\newblock Memory and consciousness.
+\newblock \emph{Canadian Psychology}, 26(1):1--12, 1985.
+\newblock \texttt{doi:10.1037/h0080017}.
+
+\bibitem{SchacterAddis2007}
+D.~L. Schacter and D.~R. Addis.
+\newblock The cognitive neuroscience of constructive memory: remembering the past and imagining the future.
+\newblock \emph{Philosophical Transactions of the Royal Society B: Biological Sciences}, 362(1481):773--786, 2007.
+\newblock \texttt{doi:10.1098/rstb.2007.2087}.
+
+\bibitem{YonelinasRanganathEkstromWiltgen2019}
+A.~P. Yonelinas, C.~Ranganath, A.~D. Ekstrom, and B.~J. Wiltgen.
+\newblock A contextual binding theory of episodic memory: systems consolidation reconsidered.
+\newblock \emph{Nature Reviews Neuroscience}, 20(6):364--375, 2019.
+\newblock \texttt{doi:10.1038/s41583-019-0150-4}.
+
+\bibitem{Lewis2020RAG}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, V.~Karpukhin, N.~Goyal, H.~K{\"u}ttler, M.~Lewis, W.~Yih, T.~Rockt{\"a}schel, S.~Riedel, and D.~Kiela.
+\newblock Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33, 2020.
+
+\bibitem{Packer2023MemGPT}
+C.~Packer, S.~Wooders, K.~Lin, V.~Fang, S.~G. Patil, I.~Stoica, and J.~E. Gonzalez.
+\newblock MemGPT: Towards LLMs as Operating Systems.
+\newblock arXiv preprint arXiv:2310.08560, 2023.
+
+\bibitem{Park2023GenerativeAgents}
+J.~S. Park, J.~C. O'Brien, C.~J. Cai, M.~R. Morris, P.~Liang, and M.~S. Bernstein.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock \emph{Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology}, 2023.
+
+\end{thebibliography}
+
+\end{document}

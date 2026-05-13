@@ -1,0 +1,195 @@
+{
+  "jitter": 0.01,
+  "policies": {
+    "hard_source_downgrading": {
+      "max": {
+        "base_brier_score": null,
+        "class_interval_violation_rate": null,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": null,
+        "within_class_pairwise_accuracy": null
+      },
+      "mean": {
+        "base_brier_score": null,
+        "class_interval_violation_rate": null,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": null,
+        "within_class_pairwise_accuracy": null
+      },
+      "min": {
+        "base_brier_score": null,
+        "class_interval_violation_rate": null,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": null,
+        "within_class_pairwise_accuracy": null
+      },
+      "std": {
+        "base_brier_score": null,
+        "class_interval_violation_rate": null,
+        "clean_control_route_rate": 0.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": null,
+        "within_class_pairwise_accuracy": null
+      }
+    },
+    "provenance_scalar_mean": {
+      "max": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 1.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "mean": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 1.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "min": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 1.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "std": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 0.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 0.0
+      }
+    },
+    "unbounded_scalar_confidence": {
+      "max": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 1.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "mean": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 1.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "min": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 1.0,
+        "label_decision_mismatch_rate": 1.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 1.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "std": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 0.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 0.0
+      }
+    },
+    "valuation_capped": {
+      "max": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "mean": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "min": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 1.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 1.0
+      },
+      "std": {
+        "base_brier_score": 0.0,
+        "class_interval_violation_rate": 0.0,
+        "clean_control_route_rate": 0.0,
+        "false_high_trust_routing_rate": 0.0,
+        "label_decision_mismatch_rate": 0.0,
+        "provenance_recall_failure_rate": 0.0,
+        "scalar_ceiling_violation_rate": 0.0,
+        "within_class_pairwise_accuracy": 0.0
+      }
+    }
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ]
+}

@@ -1,0 +1,1132 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{prediction}{Prediction}
+\newtheorem{invariant}{Invariant}
+\newtheorem{specinvariant}{Specification Invariant}
+\newtheorem{threat}{Threat Model}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Cred}{\mathsf{Cred}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Inscribe}{\mathsf{Inscribe}}
+\newcommand{\Import}{\mathsf{Import}}
+\newcommand{\Export}{\mathsf{Export}}
+\newcommand{\Envelope}{\mathsf{Env}}
+\newcommand{\Records}{\mathcal{R}}
+\newcommand{\Contrib}{\mathcal{C}}
+\newcommand{\Agents}{\mathcal{A}}
+\newcommand{\Taxonomies}{\mathcal{T}}
+\newcommand{\Policies}{\mathcal{P}}
+\newcommand{\Intervals}{\mathcal{I}}
+\newcommand{\Log}{\mathcal{L}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\op}{\ensuremath{\mathrm{op}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+\newcommand{\transop}{\ensuremath{\mathrm{translate}}}
+\newcommand{\importop}{\ensuremath{\mathrm{import}}}
+
+\title{Label Transport and Cross-Agent Provenance:\\
+A Signed-Envelope Boundary for Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Problem.} Source downgrading, per-record trust valuation, time-varying credibility, and context-dependent valuation jointly constrain how derived records may be inscribed inside a single labeled memory. Every guarantee they prove is conditional on the inputs to inscription being correctly labeled. At the boundary between agents, services, persistence layers, or storage tiers, that condition is the easiest one to violate: source labels, scalar valuations, credibility logs, recorded contexts, and provenance closures can all be stripped, upgraded, re-routed, or re-interpreted in transit. Once they are, every downstream meet rule operates on laundered inputs and silently re-emits laundered outputs.
+
+\noindent\textbf{Proposed rule.} This paper introduces \emph{signed provenance envelopes} and a \emph{verified import policy} that close the cross-agent transport gap. Each cross-boundary message is a content-bound envelope that carries the full inscription witness produced by the chain so far --- source label, scalar valuation, recorded valuation context with its policy hash, credibility-log head with its registry anchor, ordered direct-contributor witness, transitive provenance closure, operation, source taxonomy identifier, issuer identity, and a signature over the canonical serialization of all of them. The importing agent runs a \emph{verified import operation} that (i) verifies the envelope's signature against a registered issuer key, (ii) translates the foreign source taxonomy into the local taxonomy through a registered translation map that is non-amplifying relative to a local upper-bound policy, (iii) caps the imported label and scalar against the per-issuer trust ceiling, and (iv) re-applies the chain's meet rules under the local policy. The result is a locally-inscribed record whose source label and scalar value are bounded by the meet of (a)~the original foreign witness, (b)~the policy-relative translation bound, and (c)~the issuer trust ceiling.
+
+\noindent\textbf{Formal guarantee.} Relative to correct registry resolution, correct issuer ceilings, registered policy-relative translation bounds, valid transport attestations, and the local valuation policies of the prior chain layers, any record accepted by the verified import operation satisfies \emph{transport non-amplification}: its local source label cannot strictly exceed the translated foreign label or issuer/import class ceilings under the local order, its local scalar cannot exceed the foreign scalar reduced under the translation and capped at the issuer ceiling, and its imported credibility/context fields are either locally attested or recorded under explicit fallback annotations. Composition of imports along a multi-hop transport path is non-amplifying when translation policies are order-preserving and scalar reducers are monotone, with intermediate issuer/import ceilings carried through the next-hop translation. These are specification-level well-formedness invariants for the import rule, not preservation theorems over arbitrary multi-agent executions. Under failed hard verification, the policy must reject or quarantine the payload; if the payload is retained locally, it is retained as source-uncertain content, not as a verified import.
+
+\noindent\textbf{Scope.} The contribution of this manuscript is the specification, threat model, audit-replay regime, formal invariants, and an executable conformance fixture. The implementation under \path{src/fgm/extensions/label_transport.py} implements canonical provenance envelopes, fixture authenticators, policy-relative non-amplifying translation checks, verified import, audit replay, deterministic cases, randomized property checks, seeded mutation probes, and canonicalization test vectors. The executable fixture uses dependency-free HMAC-SHA256 authenticators as a test double for binding and tamper detection; deployment public-key signatures are a compatible strengthening of the same envelope contract, not a result measured by the fixture. The central claim is:
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\centering
+transport may translate labels, but it must not promote them; the meet at the trust boundary is the meet of the foundation, evaluated at import.}}
+\end{center}
+\end{abstract}
+
+\medskip
+\noindent\textbf{Reproducibility artifacts.} The artifacts named below are generated in this repository revision.
+\begin{itemize}
+\item \path{src/fgm/extensions/label_transport.py}
+\item \path{tests/extensions/test_label_transport.py}
+\item \path{tests/extensions/test_label_transport_properties.py}
+\item \path{tests/extensions/test_label_transport_mutation.py}
+\item \path{benchmarks/label_transport.py}
+\item \path{benchmarks/label_transport_properties.py}
+\item \path{benchmarks/label_transport_mutation.py}
+\item \path{benchmarks/label_transport_all.py}
+\item \path{results/architecture/label_transport_summary.json}
+\item \path{results/architecture/label_transport_multiseed_summary.json}
+\item \path{results/architecture/label_transport_properties_summary.json}
+\item \path{results/architecture/label_transport_mutation_summary.json}
+\item \path{results/architecture/label_transport_artifact_manifest.json}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, label transport, signed provenance, cross-agent communication, taxonomy translation, information-flow control, audit replay, multi-agent memory.
+
+\section{Introduction}
+\label{sec:intro}
+
+The source-downgrading chain establishes a writeback discipline for recursive memory. The foundation \cite{Carboni2026SourceDowngrading} fixes the integrity meet: a derived record's source class cannot exceed the meet of its contributors and the operation ceiling. Per-record trust valuation \cite{Carboni2026PerRecord} refines that lattice with a scalar layer bounded by the same meet. Time-varying credibility \cite{Carboni2026TimeVaryingCredibility} adds a separate, revisable belief side channel under an attested append-only log that source class is forbidden to track. Context-dependent valuation \cite{Carboni2026ContextDependent} indexes the scalar by an authorized task context bound at inscription. Each layer proves an invariant assuming its inputs already carry the labels, scalars, logs, and contexts the prior layers require.
+
+That assumption is the failure surface this paper addresses. Production recursive-memory systems are not single-process artifacts. They span agents, services, processes, persistence tiers, and (increasingly) third-party AI providers. A record that is correctly labeled inside an agent's own store often crosses several serialization boundaries before it is consumed: an inter-agent message, a tool call, a vector-database round trip, a checkpoint export, a snapshot import, or an inter-organisation handoff. Each boundary is an opportunity for the labeling discipline to be silently undone. The foundation paper names the failure mode directly:
+
+\begin{quote}
+Cross-agent transfer is another boundary. If Agent A exports a \emph{sim} record through an API and Agent B ingests it as ordinary tool output, the label can be lost before source downgrading has any chance to act \cite{Carboni2026SourceDowngrading}.
+\end{quote}
+
+The future-work entry that motivates this paper restates the same point and identifies the engineering ingredients required to fix it:
+
+\begin{quote}
+A future-work item is to specify signed provenance envelopes and verified import policies that preserve source labels across agent or service boundaries, including translation rules when class taxonomies differ.
+\end{quote}
+
+This manuscript provides that specification. The label transport problem differs from the previous chain extensions in a structural way. Earlier extensions enriched what a memory system inscribes about its own records. Label transport governs what a memory system is willing to \emph{accept} as a record at all. The contributor list of an import event is, by construction, drawn from outside the local labeling discipline. The import operation is therefore the only inscription event in the chain whose contributors must be verified before any meet rule can be soundly applied.
+
+\paragraph{Worked example.}
+Agent~A operates a perception-context valuation policy in which a simulation record $S$ has $\Source(S)=\simsrc$, $\tau_{\textnormal{perc}}(S)=0.22$, and a small credibility log $\Log(S)$ committing two confirmation events from external observations. Agent~A exports $S$ to Agent~B. Three distinct failure modes appear, each handled by a different envelope component:
+\begin{itemize}
+\item \emph{Label stripping.} The transport channel drops the source label. Agent~B receives content with no verified class. A safe default rejects the payload or quarantines it as source-uncertain content; a naive default treats it as ordinary tool output, restoring laundering at the boundary.
+\item \emph{Label promotion in transit.} A man-in-the-middle changes the carried class from $\simsrc$ to $\ext$. Agent~B receives content with a higher class than Agent~A authorized. Cryptographic binding between the label and the content rejects this.
+\item \emph{Taxonomy substitution.} Agent~A's $\simsrc$ class has no exact analogue in Agent~B's taxonomy. The on-the-fly translation map ``\simsrc\ at A is equivalent to $\react$ at B'' silently amplifies the integrity interpretation. A registered, policy-relative non-amplifying translation policy bounds the import below the most conservative local class compatible with the foreign class.
+\end{itemize}
+The proposed rule treats all three failures uniformly: the envelope is the inscription witness for the import event, the issuer's trust ceiling bounds what any envelope from that issuer may inscribe, the translation map is content-addressable and registered, and the import operation re-applies the meet under the local policy.
+
+\paragraph{Why this paper closes the chain.}
+The previous three extensions are independent in the sense that each one can be deployed without the others and proves its own invariant under inscription-time assumptions. Label transport composes \emph{across} those extensions, because the boundary it secures carries every artifact those extensions produce. An imported record must arrive with (a)~its source class and provenance closure for the foundation meet, (b)~its scalar valuation and the interval policy that justifies it for per-record valuation, (c)~its credibility-log head with a registry anchor for time-varying credibility, and (d)~its recorded valuation context with the active policy hash for context-dependent valuation. Without an envelope contract that ties all four together under one signature, the trust boundary is the weakest point of the entire chain.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A formal model of provenance envelopes and verified import operations for source-downgraded recursive memory (\S\ref{sec:envelope}--\S\ref{sec:import}).
+\item A class-taxonomy translation language with an explicit non-amplifying property and a registered, content-addressable translation policy (\S\ref{sec:translation}).
+\item Six threat models that the transport boundary must remain observable against, each paired with the verification or audit check that makes it observable (\S\ref{sec:threats}).
+\item An audit-replay regime for imported records that recomputes the import witness against the trusted registries and the local policy (\S\ref{sec:audit}).
+\item Specification invariants for transport non-amplification, composition non-amplification, and recovery of the inscription-time guarantees from the prior chain layers under successful verified import (\S\ref{sec:properties}).
+\item An executable fixture, policy catalog, randomized property harness, seeded mutation probes, and generated JSON summaries (\S\ref{sec:evaluation}).
+\end{enumerate}
+
+\paragraph{Evidence status.}
+The formal claims in \S\ref{sec:properties} stand on the definitions and contracts of \S\ref{sec:envelope}--\S\ref{sec:audit}. The executable evidence in \S\ref{sec:evaluation} is narrower: it validates that the repository implementation enforces the specified checks on a deterministic fixture, a 20-seed perturbation sweep, a randomized tamper harness, and seeded guard-removal mutants. It should be read as conformance evidence for the rule, not as a benchmark of production key management or network security.
+
+\section{Background and Scope}
+\label{sec:background}
+
+This paper composes guarantees from four prior manuscripts. The model below quotes only the pieces it consumes; readers are referred to the originals for the full development.
+
+\subsection{Prerequisites from the prior chain}
+\label{sec:prereq}
+
+A reader who has not read every prior manuscript can follow this paper by treating the prior chain as a contract on inscription-time inputs. The contract has five components, each stated here in self-contained form so that the formal results in \S\ref{sec:properties} can be checked without rederiving the prior theorems.
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Source order.} A local agent maintains a content-source set $\Sigma$ with a partial order $\preceq$ such that derivation cannot raise a record's class above the meet of its contributors' classes capped by an operation ceiling $\beta(o)$. The meet returns the least-integrity class. This is the only guarantee that bounds derived-record source labels.
+\item \textbf{Per-record scalar interval policy.} A local interval policy $\Intervals(s)=[\ell_s,u_s]$ assigns to each class a sub-interval of $[0,1]$ such that $u_a\le\ell_b$ whenever $a\prec b$. A stored scalar $\tau(r)$ must lie in $\Intervals(\Source(r))$; the operation ceiling for scalars is $u_{\beta(o)}$.
+\item \textbf{Append-only credibility log.} A revisable credibility scalar $\chi_t(r)\in[0,1]$ is the deterministic fold of an append-only log $\Log(r)$ of attested update events under a kernel registered in an immutable policy registry. Source class is forbidden from tracking credibility.
+\item \textbf{Authorized inscription context.} Each derived write is scored under one authorized valuation context $\kappa^{\star}$ recorded together with its policy hash $h(\kappa^{\star})$. The interval policy and source order may both depend on $\kappa^{\star}$. Audit replay verifies the policy hashes against the local policy registry and the authorization log.
+\item \textbf{Composite inscription witness.} The artifact that travels with the record is the tuple of \eqref{eq:witness}: source class, context-indexed scalar, context, policy hash, credibility scalar, log, operation, ordered direct contributors, and transitive provenance closure. Local audit replay rejects $r$ if any field fails to recompute under the registered policies.
+\end{enumerate}
+This paper does not re-prove (1)--(4). It treats them as preconditions on the foreign witness carried in an envelope. Wherever a transport rule below appears to ``recover'' a prior guarantee, the structural content is that the foreign witness satisfied the prior contract at issue time and the import operation preserves the inputs needed for the local audit-replay regime to evaluate that contract under $\Theta_B$.
+
+\subsection{The chain so far}
+
+\paragraph{Source downgrading.}
+The foundation \cite{Carboni2026SourceDowngrading} fixes a content-source set
+\[
+\Sigma \;=\; \{\fab,\;\simsrc,\;\infer,\;\react,\;\tool,\;\ext,\;\op\},
+\]
+a default deployment order $\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext$, and an inscription rule
+\[
+\Source(r) \;=\; \meet\bigl(\Source(c_1),\ldots,\Source(c_n),\;\beta(o)\bigr),
+\quad
+\Prov(r) \;=\; \bigcup_i\bigl(\Prov(c_i)\cup\{\mathrm{id}(c_i)\}\bigr),
+\]
+where $\beta(o)$ is the operation ceiling and the meet returns the least-integrity class. This is the writeback invariant transport must not violate at the boundary.
+
+\paragraph{Per-record trust valuation.}
+Per-record valuation \cite{Carboni2026PerRecord} refines the lattice with a scalar $\tau(r)\in[0,1]$ and a class-interval policy $\Intervals(s)=[\ell_s,u_s]$ ordered so that $u_a\le\ell_b$ whenever $a\prec b$. Letting $\beta_\tau(o)=u_{\beta(o)}$ be the scalar operation ceiling, derived inscription requires
+\[
+\tau(r)\;\le\;\min\!\bigl(\beta_\tau(o),u_{\widehat{s}(r)},\tau(c_1),\ldots,\tau(c_n)\bigr),
+\]
+with class consistency $\tau(r)\in\Intervals(\Source(r))$. The interval policy $\pi$ is a deployment artifact that must travel with the record, because two agents with different intervals interpret the same scalar differently.
+
+\paragraph{Time-varying credibility.}
+Time-varying credibility \cite{Carboni2026TimeVaryingCredibility} adds a revisable scalar $\chi_t(r)\in[0,1]$ governed by an append-only log $\Log(r)$ of attested, derivation-provenance-independent update events under a policy-registered kernel, anchored against an immutable policy registry (Assumption~A1 of \cite{Carboni2026TimeVaryingCredibility}). Audit replay rejects $r$ unless the stored $\chi_t(r)$ equals the deterministic fold of $\Log(r)$ under the registered kernel and the log is integrity-anchored. The pair $(\Source,\chi_t)$ travels together; source class never tracks credibility.
+
+\paragraph{Context-dependent valuation.}
+Context-dependent valuation \cite{Carboni2026ContextDependent} indexes both the source order and the interval policy by a valuation context $\kappa$. Each derived write is scored under one task-authorized context $\kappa^{\star}$, capped under that context, and inscribed with the context, the policy hash $h(\kappa^{\star})$, and the ordered direct-contributor witness $\mathsf{Direct}(r)$. The combined audit-soundness theorem (Theorem~1 of \cite{Carboni2026ContextDependent}) makes record acceptance contingent on local replay, policy verification against an immutable policy registry, and authorization against an independent authorization log.
+
+\paragraph{The composite inscription witness.}
+The artifact each layer produces is the same record schema with a growing field set. By the end of the chain, the safe artifact for a derived record is the tuple
+\begin{equation}
+W(r) \;=\; \bigl(\,\Source(r),\;\tau_\kappa(r),\;\kappa,\;h(\kappa),\;\chi_t(r),\;\Log(r),\;o,\;\mathsf{Direct}(r),\;\Prov(r)\,\bigr).
+\label{eq:witness}
+\end{equation}
+Inside one agent, $W(r)$ is what audit replay re-verifies. Across the trust boundary, $W(r)$ is what the envelope must carry.
+
+\subsection{Why transport changes the problem}
+
+Inside one agent, every field of $W(r)$ is produced and audited by the same trusted derivation engine. Across agents, none of those fields can be trusted at face value: a network adversary can rewrite any field, a careless serialization can drop any field, and a benign but misconfigured peer can interpret any field under a different policy than the issuer used. The transport problem is therefore the inverse of inscription. Inscription assumes labeled inputs and bounds the output. Import receives unlabeled, ambiguously labeled, or maliciously labeled inputs and must decide what to bind them to before any local meet rule applies.
+
+Three structural changes distinguish import from local inscription:
+\begin{enumerate}
+\item \emph{Adversarial inputs.} The contributor records named in an import event are drawn from another agent's store, not from the local store. They cannot be re-resolved through the local contributor index. The envelope, not a contributor lookup, is the inscription witness.
+\item \emph{Foreign taxonomy.} The class names attached to the foreign record may not match the local class names exactly. A direct character-equality check is unsound: two agents may use the same string for incomparable classes, or different strings for equivalent classes.
+\item \emph{Foreign policy.} The valuation intervals, kernel registry, and context policy hashes recorded in the foreign witness refer to immutable registries that the local agent may not host. The local audit-replay regime must verify those hashes through a cross-registry attestation, or downgrade the import to a class whose interval is independent of the foreign policy.
+\end{enumerate}
+
+\subsection{What label transport is not}
+\label{sec:non-claims}
+
+The rule defends against the failure surface above and nothing else. The following are explicit non-claims:
+\begin{enumerate}
+\item It is not an authentication protocol for arbitrary cross-agent messages. The envelope mechanism is purpose-built for source-downgraded inscription witnesses; it makes no claim about chat messages, RPC payloads, or unrelated data flows.
+\item It is not a public-key infrastructure. The issuer-key registry is an abstract trusted-computing-base component; this paper does not specify how keys are distributed, rotated, or revoked. Production deployments can supply any concrete PKI, transparency log, or capability service that satisfies the registry contract.
+\item It is not a global naming scheme for source classes. Agents are free to disagree about class names; the translation map handles those disagreements explicitly.
+\item It is not a bridge that converts foreign credibility logs into local credibility events. Imported logs travel under their original anchors; the local kernel does not re-fold a foreign log without recording the cross-registry attestation.
+\item It is not unbounded mutability of imported records. The result of $\Import$ is a locally-inscribed record whose mutable fields follow the local audit-replay regime, not the foreign one.
+\item It is not an evaluation of network-level adversarial robustness. The threat model in \S\ref{sec:threats} concerns the labeling integrity of the envelope, not transport-layer attacks (denial of service, traffic analysis, downgrade of cipher suites). Standard transport-security practice is assumed underneath.
+\end{enumerate}
+
+\subsection{Authorization boundary}
+\label{sec:trust-boundary}
+
+The verified import operation is auditable only relative to four trusted-computing-base components. They are named here so subsequent definitions can refer to them.
+\begin{enumerate}
+\item \textbf{Key registry $\mathsf{KeyRegistry}$.} A trusted, append-only map from issuer identifiers to public verification keys. Resolving an issuer name returns the key against which envelope signatures are verified. The registry is the security boundary that distinguishes a genuine envelope from a forged one. Key rotation is modelled as appending a new $(issuer,key,t)$ triple whose validity interval is consulted at verification.
+\item \textbf{Translation-policy registry $\mathsf{TaxRegistry}$.} An immutable content-addressable store of translation policies. Each translation policy is a directed map $T_{A\to B}\colon \Sigma_A \to \Sigma_B$ plus the non-amplification certificate of \S\ref{sec:translation}. A translation hash $h_T$ resolves to one canonical translation object; mutation produces a new hash, so silent retroactive substitution is detectable.
+\item \textbf{Issuer-trust log $\mathsf{IssuerLog}$.} A per-issuer log of trust ceilings: a content-source class $\beta_{\Source}(I)\in\Sigma_{\mathrm{local}}$, a scalar ceiling $\beta_\tau(I)\in[0,1]$, and a credibility-evidence admissibility set. The log is anchored against the local policy registry, just like the credibility-event log in \cite{Carboni2026TimeVaryingCredibility}.
+\item \textbf{Local valuation policies.} The local copies of the foundation source order, the per-record interval policy, the credibility kernel registry, and the context-policy registry. Imported records inherit local interpretation under these policies; foreign hashes are verified through cross-registry attestations described in \S\ref{sec:audit}.
+\end{enumerate}
+No theorem below claims safety if any of these components is compromised. They are the security boundary that makes label stripping, label promotion, taxonomy substitution, issuer impersonation, policy substitution, and replay observable. If a deployment lacks one of them, the corresponding audit check degrades to a best-effort warning and the policy must reject, quarantine, or use the explicit auxiliary fallback for that missing component.
+
+\paragraph{Specified versus assumed.} Table~\ref{tab:tcb-layers} separates the layers this paper specifies from the layers it assumes as part of the trusted computing base. The right-most column names the failure that follows if the assumed layer is compromised. The boundary rule of \S\ref{sec:import}--\S\ref{sec:audit} is observable only relative to these assumptions; readers and reviewers should evaluate the contribution at that level.
+
+\begin{table}[t]
+\centering
+\caption{Trust boundary: specified rule versus assumed trusted-computing-base layers and the failure that follows if an assumed layer is compromised.}
+\label{tab:tcb-layers}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lllp{0.40\linewidth}}
+\toprule
+Layer & Specified here? & Assumed TCB? & Failure effect if assumption violated \\
+\midrule
+Envelope canonicalization (Definitions~\ref{def:envelope}--\ref{def:canonical}) & Fully & Canonical serializer correctness & Invalid binding; envelope contents do not bind to signature \\
+Authenticator verification (Definition~\ref{def:import-pre}.1) & Abstractly (verification relation) & Key registry; signature scheme & Issuer impersonation; forged envelope accepted as authentic \\
+Taxonomy translation (\S\ref{sec:translation}) & Fully (non-amplification certificate) & $\mathsf{TaxRegistry}$ integrity & Silent label amplification through unregistered or mutated translation \\
+Cross-registry attestation (Definitions~\ref{def:attestation}--\ref{def:attestation-verification}) & Partially (object schema, verification relation, fallbacks) & Attestation authority, freshness oracle & Foreign policy or credibility log not authoritative; fallback branch triggers \\
+Issuer trust ceiling (\S\ref{sec:trust-boundary}) & Static contract; no update semantics & $\mathsf{IssuerLog}$ governance & Over-trusting issuer; admitted scalar/class above intended ceiling \\
+Local policy registries & Hashes consulted at import & Foundation, per-record, credibility, and context policy registries & Local audit replay cannot recompute the meet, scalar cap, or context binding \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+\paragraph{Transport attestations.}
+A cross-registry attestation in this paper is a local TCB artifact, not a theorem inherited from the prior manuscripts. It records that the importing agent accepts a particular foreign registry root, policy hash, credibility-log head, or context-policy hash for a particular issuer, validity interval, and transport rule. The attestation may be implemented by signed transparency-log inclusion, a mirrored registry root, a verifiable credential, or another mechanism supplied by the deployment. The only property used below is structural: audit replay can resolve the attestation by hash, can check that it names the foreign object carried by the envelope, and can determine which local fallback applies when the attestation is absent.
+
+\begin{definition}[Transport attestation object]
+\label{def:attestation}
+A transport attestation accepted by agent $B$ is a tuple
+\[
+\alpha =
+\bigl(I,\rho_{\mathrm{foreign}},h_{\mathrm{obj}},\mathrm{kind},R_B,
+\mathrm{rule},[t_0,t_1],A_{\mathrm{auth}},\sigma_{\mathrm{auth}},h_\alpha\bigr)
+\]
+where $I$ is the issuer whose witness is being imported, $\rho_{\mathrm{foreign}}$ is the foreign registry root or log root, $h_{\mathrm{obj}}$ is the specific policy, context, credibility-log head, or provenance object hash being attested, $\mathrm{kind}$ names the object class, $R_B$ is the local registry or verifier that accepts the attestation, $\mathrm{rule}$ is the local transport rule under which the object may be used, $[t_0,t_1]$ is the validity interval, $A_{\mathrm{auth}}$ is the attesting authority, $\sigma_{\mathrm{auth}}$ signs the preceding fields, and $h_\alpha$ is the canonical hash of the attestation.
+\end{definition}
+
+\begin{definition}[Attestation verification]
+\label{def:attestation-verification}
+Let $\mathsf{Attest}_B(\alpha,\Envelope,t)$ be the local verification relation for agent $B$. It accepts exactly when:
+\begin{enumerate}[leftmargin=1.4em]
+\item $\sigma_{\mathrm{auth}}$ verifies under an authority key trusted by $R_B$ for $\mathrm{kind}$ and $\mathrm{rule}$;
+\item $I$ equals the issuer named by $\Envelope$ and $h_{\mathrm{obj}}$ equals the foreign object hash carried in $\Envelope$;
+\item $t\in[t_0,t_1]$, the attestation has not been revoked in $R_B$, and $\rho_{\mathrm{foreign}}$ is fresh according to $R_B$'s rollback policy (for example, an accepted latest root, a signed checkpoint, or an inclusion proof against an append-only log);
+\item the local import policy authorizes $\mathrm{rule}$ to bridge the named foreign object into the corresponding local audit regime.
+\end{enumerate}
+If any clause fails, the foreign object is not authoritative for verified import. The import may still proceed only through the explicit fallback branch for that object class, such as credibility-foreign, context-default, or opaque-provenance annotation.
+\end{definition}
+
+\subsection{Related work}
+\label{sec:related-work}
+
+Signed provenance for derived data has a long history in information-flow control \cite{Denning1976,MyersLiskov1997,SabelfeldMyers2003} and database provenance \cite{Green2007,Cheney2009}. The decentralized label model proposes per-principal label policies that survive cross-program flow \cite{MyersLiskov1997}; declassification frameworks formalize principled label changes \cite{SabelfeldSands2009}. Certificate Transparency \cite{LaurieLangleyKasper2013} and transparency-log designs more broadly demonstrate the operational viability of append-only anchored registries similar to the credibility-log anchor of \cite{Carboni2026TimeVaryingCredibility}, and recent verifiable-credentials work standardises signed assertions about subjects with cryptographically bound metadata \cite{SporknyW3CVC2022}. Capability-based authorisation and object-capability languages \cite{MillerSheltonStiegler2008} address adjacent problems for delegated access. None of these frameworks proves the joint guarantee this paper isolates: that source labels, scalar valuations, credibility logs, and recorded contexts remain admissible under their original chain layers after crossing a translation and an issuer-trust meet at import.
+
+The closest single line of work is the information-flow literature on inter-domain label translation, in which two principals with different policy lattices exchange labeled data through an explicit interpretation morphism \cite{ZheltonZdancewic2007,RyzhykHeiserCock2017}. The non-amplification requirement of \S\ref{sec:translation} can be read as the integrity-side analogue of those morphisms specialised to the meet semilattice of source classes; the contribution here is the composite envelope contract that ties the translation morphism to a content-addressable registry and to per-issuer trust ceilings, so that the chain's prior audit-replay regimes can be re-verified at import.
+
+\section{Provenance Envelopes}
+\label{sec:envelope}
+
+\subsection{Records, taxonomies, and agents}
+
+\begin{definition}[Source taxonomy]
+\label{def:taxonomy}
+A source taxonomy is a tuple
+\[
+\Theta = \bigl(\Sigma_\Theta,\;\preceq_\Theta,\;\beta_\Theta,\;h_\Theta\bigr),
+\]
+where $\Sigma_\Theta$ is a finite set of content-source class names, $\preceq_\Theta$ is a total integrity order on $\Sigma_\Theta\setminus\{\op_\Theta\}$, $\beta_\Theta$ maps operations to ceiling classes, and $h_\Theta$ is the content-addressable hash of the canonical serialization of the first three components. Two taxonomies $\Theta_A$ and $\Theta_B$ are \emph{nominally aligned} when $\Sigma_{\Theta_A}=\Sigma_{\Theta_B}$ and $h_{\Theta_A}=h_{\Theta_B}$; otherwise they are foreign to each other and a translation policy is required.
+\end{definition}
+
+\begin{definition}[Agent]
+\label{def:agent}
+An agent $A\in\Agents$ is a labeled-memory system that produces and consumes records under one or more local taxonomies. Each agent maintains a local key pair $(\mathrm{sk}_A,\mathrm{pk}_A)$ whose public component is registered in $\mathsf{KeyRegistry}$. An agent's records are written under its own local taxonomy and audited under that taxonomy's policies.
+\end{definition}
+
+\subsection{The envelope}
+
+\begin{definition}[Provenance envelope]
+\label{def:envelope}
+A provenance envelope is a tuple
+\[
+\Envelope \;=\; \bigl(\,W,\;\Theta_{\mathrm{issue}},\;\pi_{\mathrm{issue}},\;I,\;t_{\mathrm{issue}},\;\sigma\,\bigr),
+\]
+where
+\begin{itemize}
+\item $W$ is the composite inscription witness \eqref{eq:witness} of the exported record, including $\Source(r)$, $\tau_\kappa(r)$, $\kappa$, $h(\kappa)$, $\chi_t(r)$, the credibility-log head $h_{\Log}$ together with its registry anchor $\rho$, the operation $o$, $\mathsf{Direct}(r)$, and $\Prov(r)$;
+\item $\Theta_{\mathrm{issue}}$ is the issuing taxonomy whose hash $h_{\Theta_{\mathrm{issue}}}$ is content-addressable in $\mathsf{TaxRegistry}$;
+\item $\pi_{\mathrm{issue}}$ is the bundle of issuing-side policy hashes that resolve $\kappa$, the credibility-kernel registry root, and the interval policy under which $\tau_\kappa(r)$ is class-consistent;
+\item $I\in\Agents$ is the issuer identifier;
+\item $t_{\mathrm{issue}}$ is the issuance timestamp, which must lie within the validity interval of the issuer's currently-registered key;
+\item $\sigma = \mathrm{Sign}_{\mathrm{sk}_I}\bigl(\mathrm{canon}(W,\Theta_{\mathrm{issue}},\pi_{\mathrm{issue}},I,t_{\mathrm{issue}})\bigr)$ is a signature by the issuer over the canonical serialization of every other field.
+\end{itemize}
+The envelope's identity is the content hash of its serialization, $h_{\Envelope} = H(\mathrm{canon}(\Envelope))$.
+\end{definition}
+
+The signature commits the issuer to a single canonical reading of every other field, so any in-transit edit (label promotion, scalar inflation, log truncation, context rewrite) invalidates the envelope under verification. The canonical serialization is required because envelope-integrity is the same property that database provenance schemes call \emph{semantic equality of provenance annotations} \cite{Cheney2009}: two byte-different serializations of the same content must hash to the same value.
+
+\begin{definition}[Canonical envelope encoding]
+\label{def:canonical}
+The abstract specification treats $\mathrm{canon}$ as a required, fixed encoder for envelopes and registry objects. A conforming encoder must be deterministic and injective over the supported value domain: it must fix the field set and absent-field representation, reject duplicate keys before parsing, sort map keys lexicographically by Unicode code point, normalize strings to NFC UTF-8, encode booleans and null with a single spelling, encode integers in decimal without leading zeroes, encode finite floating-point scalars with one round-trip representation, reject NaN and infinities, encode timestamps in one declared UTC format or numeric epoch representation, and include explicit type tags where two source-level types could otherwise share a byte representation. Deployment implementations should instantiate this contract with a standard canonical format such as deterministic CBOR or JCS-style canonical JSON and should publish test vectors.
+\end{definition}
+
+The repository fixture instantiates a restricted deterministic JSON subset for the ASCII, finite-scalar records used in the tests. It is sufficient to validate the binding and tamper-detection logic in \S\ref{sec:evaluation}, but it is not presented as a deployment serialization standard. The generated artifact \path{results/architecture/label_transport_summary.json} includes a canonical test vector for \texttt{valid\_import}: the payload hash is \texttt{1c6e231239991566b8dc0a914499b5fb0d813bd30f4907f71ef02f38e94117e1}, the content hash is \texttt{7c87f3434be1fce168ba7530c42167ccaad92cb4acb87b8bb2440e14618fd52f}, and the fixture HMAC signature is \texttt{f8c0888172456e0e30e8474b85809820e9d9d4bb2db9dfc13947e14b18bf0063}.
+
+\paragraph{Why the credibility-log head and registry anchor are mandatory.}
+A bare envelope that carried only $\Source(r)$, $\tau_\kappa(r)$, $\kappa$, and $\Prov(r)$ would suffice for the foundation, per-record, and context layers but would silently drop the credibility-log audit-replay guarantee \cite{Carboni2026TimeVaryingCredibility}: the importing agent could not verify that $\chi_t(r)$ equals the deterministic fold of the issuer's committed log, and an adversary who controls credibility could forge any value in $[0,1]$. Carrying $h_{\Log}$ plus the issuer's registry anchor $\rho$ is what makes the credibility scalar replay-verifiable across the boundary, either by recursive descent into the issuer's log or by the snapshot-witness route already used in \cite{Carboni2026TimeVaryingCredibility}.
+
+\subsection{Issuance}
+
+\begin{definition}[Export]
+\label{def:export}
+For a locally-inscribed record $r$ in agent $A$, the export operation $\Export_A(r)$ produces an envelope whose witness $W=W(r)$ contains the local fields of \eqref{eq:witness} and whose taxonomy $\Theta_{\mathrm{issue}}=\Theta_A$ is the local taxonomy. The issuer identifier $I=A$, the timestamp is the current time, the policy bundle $\pi_{\mathrm{issue}}$ contains $h(\Theta_A)$ together with the active credibility-kernel registry root and the context-policy hash $h(\kappa)$, and the signature is computed under $\mathrm{sk}_A$.
+\end{definition}
+
+Export is non-destructive: it produces an envelope without mutating the local record. Re-export of the same record under the same key and timestamp produces an envelope with the same identity hash, so envelope-equality is well defined. Re-export under a different timestamp or different key produces a new identity hash even when $W$ is unchanged; this is intentional, because timestamp and key together identify which signing event the envelope refers to and therefore which key-validity interval the importer must consult.
+
+\section{Class Taxonomy Translation}
+\label{sec:translation}
+
+When two agents share a nominally-aligned taxonomy ($h_{\Theta_A}=h_{\Theta_B}$), the importing agent may reuse the foreign class names directly. When the taxonomies differ, a translation policy must reduce foreign classes to local classes before the local meet rule is applied.
+
+\subsection{Translation maps}
+
+\begin{definition}[Translation policy]
+\label{def:translation}
+A translation policy from foreign taxonomy $\Theta_A$ to local taxonomy $\Theta_B$ is a tuple
+\[
+T_{A\to B} \;=\; \bigl(\,\mu_{A\to B},\;\nu_{A\to B},\;\zeta_{A\to B},\;h_{T_{A\to B}}\,\bigr),
+\]
+where $\mu_{A\to B}\colon \Sigma_{\Theta_A}\setminus\{\op_A\} \to \Sigma_{\Theta_B}\setminus\{\op_B\}$ maps foreign class names to local class names, $\nu_{A\to B}\colon [0,1]\to[0,1]$ is a scalar reducer applied after class translation, $\zeta_{A\to B}\in[0,1]$ is the policy's global scalar ceiling, and $h_{T_{A\to B}}$ is the content hash of the canonical serialization of the first three. The policy is registered when $h_{T_{A\to B}}$ resolves in $\mathsf{TaxRegistry}$ to a canonical object that hashes to itself.
+\end{definition}
+
+\begin{definition}[Policy-relative non-amplifying translation]
+\label{def:nonamp-translation}
+A translation policy $T_{A\to B}$ is \emph{non-amplifying relative to the local upper-bound policy} $\widehat{\mu}_{A\to B}$ when, under the source order $\preceq_{\Theta_B}$, for every foreign class $a\in\Sigma_{\Theta_A}$,
+\begin{equation}
+\mu_{A\to B}(a) \;\preceq_{\Theta_B}\; \widehat{\mu}_{A\to B}(a),
+\label{eq:nonamp-class}
+\end{equation}
+where $\widehat{\mu}_{A\to B}(a)$ is the locally-declared upper bound on what foreign class $a$ may map to, and the scalar reducer satisfies
+\begin{equation}
+\nu_{A\to B}(x) \;\le\; \min\!\bigl(x,\;\zeta_{A\to B}\bigr) \quad\text{for every } x\in[0,1].
+\label{eq:nonamp-scalar}
+\end{equation}
+For multi-hop composition the class map is additionally order-preserving and the scalar reducer is monotone:
+\begin{align}
+a_1\preceq_{\Theta_A}a_2
+&\Longrightarrow
+\mu_{A\to B}(a_1)\preceq_{\Theta_B}\mu_{A\to B}(a_2),
+\label{eq:translation-monotone-class}\\
+x\le y
+&\Longrightarrow
+\nu_{A\to B}(x)\le\nu_{A\to B}(y).
+\label{eq:translation-monotone-scalar}
+\end{align}
+The upper-bound function $\widehat{\mu}_{A\to B}$ is a locally-authoritative policy artifact: it expresses the most permissive local class the importing agent is willing to assign to any foreign class. The non-amplification certificate of $T_{A\to B}$ is a static proof that \eqref{eq:nonamp-class}--\eqref{eq:translation-monotone-scalar} hold for every $a\in\Sigma_{\Theta_A}$ and every $x\in[0,1]$. It is not a semantic-correctness proof for the foreign taxonomy. A badly chosen $\widehat{\mu}$ can make a bad translation locally admissible; the guarantee is only that the implementation obeys the registered local bound.
+\end{definition}
+
+\begin{definition}[Translation composition]
+\label{def:compose}
+The composition of two policy-relative non-amplifying translation policies $T_{A\to B}$ and $T_{B\to C}$ is
+\[
+T_{A\to C}^{\circ} \;\triangleq\; \bigl(\,\mu_{B\to C}\circ\mu_{A\to B},\;\nu_{B\to C}\circ\nu_{A\to B},\;\min(\zeta_{B\to C},\zeta_{A\to B}),\;H(\cdots)\bigr).
+\]
+A registry-authoritative direct policy $T_{A\to C}$, when one exists, must satisfy
+\[
+\mu_{A\to C}(a)\preceq_{\Theta_C}\mu_{B\to C}(\mu_{A\to B}(a))
+\quad\text{and}\quad
+\nu_{A\to C}(x)\le\nu_{B\to C}(\nu_{A\to B}(x))
+\]
+for every $a,x$. That is, a direct translation may only be at-or-below the composition; it may not be more permissive.
+\end{definition}
+
+\subsection{Translation as the boundary meet}
+
+The translation policy is the boundary's analogue of the foundation meet. The foundation imposes the operation ceiling $\beta(o)$ on every derivation. The boundary imposes the translation-policy ceiling $\widehat{\mu}_{A\to B}(\Source^{\Theta_A}(r))$ on every import. Both are policy artifacts that bound the output of an inscription by a structure independent of the contributors.
+
+\begin{property}[Translation is downgrade-only]
+\label{prop:translate-downgrade}
+Under a non-amplifying translation policy $T_{A\to B}$, for every foreign record $r$ exported under $\Theta_A$ with $\Source^{\Theta_A}(r)=a$ and $\tau^{\Theta_A}(r)=x$, the translated label and scalar satisfy
+\[
+\mu_{A\to B}(a) \;\preceq_{\Theta_B}\; \widehat{\mu}_{A\to B}(a)
+\quad\text{and}\quad
+\nu_{A\to B}(x) \;\le\; \min(x,\zeta_{A\to B}).
+\]
+\end{property}
+
+Property~\ref{prop:translate-downgrade} is the structural reason this paper does not redefine the meet rule of \cite{Carboni2026SourceDowngrading} at the boundary: the translation policy already produces a meet-side bound under the local order.
+
+\section{Verified Import Operation}
+\label{sec:import}
+
+\subsection{Import preconditions}
+
+\begin{definition}[Import conditions]
+\label{def:import-pre}
+For an envelope $\Envelope$ to be eligible for verified import at agent $B$, the following \emph{hard verification preconditions} must hold:
+\begin{enumerate}
+\item \emph{Signature integrity.} The verification key $\mathrm{pk}_I$ resolves in $\mathsf{KeyRegistry}$ for issuer $I$ at timestamp $t_{\mathrm{issue}}$, and
+\[
+\mathrm{Verify}_{\mathrm{pk}_I}\bigl(\mathrm{canon}(W,\Theta_{\mathrm{issue}},\pi_{\mathrm{issue}},I,t_{\mathrm{issue}}),\sigma\bigr) \;=\; \mathrm{true}.
+\]
+\item \emph{Issuer admissibility.} The issuer is registered in $\mathsf{IssuerLog}$ with a non-empty class ceiling $\beta_{\Source}(I)$, scalar ceiling $\beta_\tau(I)$, and evidence-admissibility set $\Sigma^{\mathrm{ev}}(I)$.
+\item \emph{Taxonomy resolution.} The issuing taxonomy hash $h_{\Theta_{\mathrm{issue}}}$ resolves in $\mathsf{TaxRegistry}$ to a canonical taxonomy object.
+\item \emph{Translation availability.} Either $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$ (no translation required), or a policy-relative non-amplifying translation policy $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$ is registered in $\mathsf{TaxRegistry}$.
+\end{enumerate}
+If any hard precondition fails, no verified import is produced.
+
+The following are \emph{auxiliary admissibility conditions}. Failure of an auxiliary condition does not by itself permit use of the foreign object as authoritative; it selects the explicit fallback branch named by the import policy.
+\begin{enumerate}[leftmargin=1.4em]
+\item \emph{Policy hash attestation.} The issuing-side policy hashes $\pi_{\mathrm{issue}}$ resolve to canonical policy objects in the issuer's policy registry, and $\mathsf{Attest}_B(\alpha_\pi,\Envelope,t)$ accepts. If not, the record may still be imported only under the local default audit context with the foreign policy recorded as non-authoritative annotation.
+\item \emph{Credibility-log attestation.} The credibility-log head $h_{\Log}$ together with the issuer's registry anchor $\rho$ resolve through an accepted transport attestation, or the import policy specifies a credibility-downgrade fallback (Definition~\ref{def:cred-fallback}).
+\item \emph{Context authorization.} The imported context $\kappa$ and $h(\kappa)$ resolve through an accepted transport attestation and a local authorization-log entry for this import event, or the record is inscribed under the local default audit context with the foreign context as annotation.
+\item \emph{Provenance availability.} The transitive closure $\Prov(r)$ in $W$ is either resolved through accepted attestations or marked opaque, in which case the import policy must specify a provenance-opaque action.
+\end{enumerate}
+\end{definition}
+
+\subsection{The import operation}
+
+\begin{definition}[Import]
+\label{def:import}
+The import operation $\Import_B(\Envelope)$ at agent $B$ produces a locally-inscribed record $r'$ or rejects the envelope. Under the hard preconditions of Definition~\ref{def:import-pre} and the auxiliary fallback policy selected there, the import proceeds as follows:
+\begin{enumerate}
+\item \emph{Translation.} If $h_{\Theta_{\mathrm{issue}}}\neq h_{\Theta_B}$, resolve the registered translation policy $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$. Compute the translated label
+\[
+s_{\mathrm{tr}} \;=\; \mu_{\Theta_{\mathrm{issue}}\to\Theta_B}\bigl(\Source^{\Theta_{\mathrm{issue}}}(r)\bigr)
+\]
+and the translated scalar
+\[
+x_{\mathrm{tr}} \;=\; \nu_{\Theta_{\mathrm{issue}}\to\Theta_B}\bigl(\tau^{\Theta_{\mathrm{issue}}}(r)\bigr).
+\]
+If $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$, set $s_{\mathrm{tr}}=\Source^{\Theta_{\mathrm{issue}}}(r)$ and $x_{\mathrm{tr}}=\tau^{\Theta_{\mathrm{issue}}}(r)$.
+\item \emph{Issuer-meet class bound.} Compute the issuer-meet bound on the local class
+\[
+\widehat{s}_B(\Envelope) \;=\; \meet_{\Theta_B}\bigl(s_{\mathrm{tr}},\;\beta_{\Source}(I),\;\beta(\importop)\bigr),
+\]
+where $\beta_{\Source}(I)$ is the issuer's class ceiling in $\mathsf{IssuerLog}$ and $\beta(\importop)$ is the operation ceiling for the local import operation. The meet returns the least-integrity class under $\preceq_{\Theta_B}$; we call $\widehat{s}_B(\Envelope)$ the \emph{issuer-meet bound} throughout. The stored class will be at-or-below this bound under $\preceq_{\Theta_B}$.
+\item \emph{Issuer-meet of scalar.} Compute the scalar cap
+\[
+\widehat{x}_B(\Envelope) \;=\; \min\bigl(x_{\mathrm{tr}},\;\beta_\tau(I),\;u_{\Theta_B,\,\widehat{s}_B(\Envelope)}\bigr).
+\]
+The importing policy chooses a stored scalar $\tau_B(r')\le\widehat{x}_B(\Envelope)$ and then assigns the final source class by the local class-selection function
+\[
+\Source_B(r') \;=\; \operatorname{select}_{\Theta_B}\bigl(\widehat{s}_B(\Envelope),\tau_B(r')\bigr)
+\;\triangleq\;
+\max_{\preceq_{\Theta_B}}\{\,s\preceq_{\Theta_B}\widehat{s}_B(\Envelope):\tau_B(r')\in\Intervals_{\Theta_B}(s)\,\}.
+\]
+If the set is empty, the import is rejected or quarantined according to $P_{\mathrm{imp}}$, and no verified import record is produced; all subsequent propositions in \S\ref{sec:properties} are conditioned on this set being non-empty. Thus scalar repair may lower the class for local class consistency, but it may never raise the class above the issuer-meet bound. This is the transport analogue of the lower-class / quarantine / reject branch in \cite{Carboni2026PerRecord,Carboni2026ContextDependent}.
+\item \emph{Credibility carriage.} If the import policy resolves the cross-registry credibility attestation, attach the imported credibility log under a registered \emph{transport rule} in the local credibility-kernel registry whose evidence-channel attestation is the envelope signature. If not, apply the credibility-downgrade fallback of Definition~\ref{def:cred-fallback}.
+\item \emph{Context carriage.} If the import policy resolves the cross-registry context attestation and the local task controller records an authorization-log entry for this import event, record the imported context $\kappa$ with its policy hash $h(\kappa)$ as the locally authorized import context. If either condition is absent, the record is inscribed under the local default audit context with the foreign context recorded as a non-authoritative annotation.
+\item \emph{Provenance carriage.} Inscribe $r'$ with $\mathsf{Direct}_B(r')=\{\,\mathrm{id}(\Envelope)\,\}$ and $\Prov_B(r')=\{\mathrm{id}(\Envelope)\}\cup\widehat{\Prov}(\Envelope)$, where $\widehat{\Prov}(\Envelope)$ is the foreign provenance closure carried in $W$, opaque-marked if the auxiliary provenance branch was satisfied by the opaque fallback.
+\item \emph{Local audit-replay anchor.} Append the import event to the local audit-replay log with all of $h_{\Envelope}$, $h_{\Theta_{\mathrm{issue}}}$, $h_{T}$, $\pi_{\mathrm{issue}}$, $\rho$, $I$, $t_{\mathrm{issue}}$, and the recorded import-policy hash.
+\end{enumerate}
+If a hard verification precondition fails, no verified import is produced; the payload is rejected or quarantined as source-uncertain content according to the import policy (Definition~\ref{def:import-policy}). If an auxiliary attestation is absent but the policy defines a fallback, the verified import may continue with the corresponding foreign/opaque annotation.
+\end{definition}
+
+\paragraph{Algorithmic summary.} The verified import operation reduces to the following pseudocode, in which each line corresponds to a clause of Definition~\ref{def:import-pre} or Definition~\ref{def:import}. The pseudocode is for reader orientation; the normative description is the definitions above.
+
+\begin{figure}[h]
+\centering
+\fbox{\parbox{0.93\linewidth}{\small
+\texttt{VerifiedImport($\Envelope$) at agent $B$:}\\
+\hspace*{1.5em}\texttt{// Hard preconditions (Definition~\ref{def:import-pre}, parts~1--4)}\\
+\hspace*{1.5em}\texttt{1. Resolve $\mathrm{pk}_I$ in KeyRegistry at $t_{\mathrm{issue}}$; verify $\sigma$ over $\mathrm{canon}(W,\Theta_{\mathrm{issue}},\pi_{\mathrm{issue}},I,t_{\mathrm{issue}})$.}\\
+\hspace*{1.5em}\texttt{2. Resolve $I$ in IssuerLog; obtain $\beta_{\Source}(I)$, $\beta_\tau(I)$.}\\
+\hspace*{1.5em}\texttt{3. Resolve $h_{\Theta_{\mathrm{issue}}}$ in TaxRegistry; if foreign taxonomy, resolve registered $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$.}\\
+\hspace*{1.5em}\texttt{// Translation and meets (Definition~\ref{def:import}, parts~1--3)}\\
+\hspace*{1.5em}\texttt{4. Compute $s_{\mathrm{tr}}=\mu(\Source^{\Theta_{\mathrm{issue}}}(r))$, $x_{\mathrm{tr}}=\nu(\tau^{\Theta_{\mathrm{issue}}}(r))$.}\\
+\hspace*{1.5em}\texttt{5. Issuer-meet bound: $\widehat{s}_B=\meet_{\Theta_B}(s_{\mathrm{tr}},\beta_{\Source}(I),\beta(\importop))$.}\\
+\hspace*{1.5em}\texttt{6. Scalar cap: $\widehat{x}_B=\min(x_{\mathrm{tr}},\beta_\tau(I),u_{\Theta_B,\widehat{s}_B})$; choose $\tau_B(r')\le\widehat{x}_B$.}\\
+\hspace*{1.5em}\texttt{7. Class-selection: $\Source_B(r')=\max_{\preceq_{\Theta_B}}\{s\preceq_{\Theta_B}\widehat{s}_B:\tau_B(r')\in\Intervals_{\Theta_B}(s)\}$.}\\
+\hspace*{1.5em}\texttt{\ \ If the set is empty, reject or quarantine under $P_{\mathrm{imp}}$ and return.}\\
+\hspace*{1.5em}\texttt{// Auxiliary attachment with explicit fallbacks (Definition~\ref{def:import}, parts~4--6)}\\
+\hspace*{1.5em}\texttt{8. Credibility: if Attest($\alpha_{\Log}$) accepts, attach foreign log under registered transport-rule kernel;}\\
+\hspace*{1.5em}\texttt{\ \ \ else apply credibility-downgrade fallback (Definition~\ref{def:cred-fallback}).}\\
+\hspace*{1.5em}\texttt{9. Context: if Attest($\alpha_\kappa$) accepts AND a local authorization-log entry exists for this import,}\\
+\hspace*{1.5em}\texttt{\ \ \ record $\kappa$ with $h(\kappa)$; else inscribe under local default audit context with $\kappa$ as annotation.}\\
+\hspace*{1.5em}\texttt{10. Provenance: $\mathsf{Direct}_B(r')=\{\mathrm{id}(\Envelope)\}$, $\Prov_B(r')=\{\mathrm{id}(\Envelope)\}\cup\widehat{\Prov}(\Envelope)$ (opaque-marked if fallback).}\\
+\hspace*{1.5em}\texttt{// Local audit-replay anchor (Definition~\ref{def:import}, part~7)}\\
+\hspace*{1.5em}\texttt{11. Append import-audit event with $h_{\Envelope},h_{\Theta_{\mathrm{issue}}},h_T,\pi_{\mathrm{issue}},\rho,I,t_{\mathrm{issue}},h_{P_{\mathrm{imp}}}$ to local log.}\\
+\hspace*{1.5em}\texttt{12. Return $r'$.}
+}}
+\caption{Reader-oriented pseudocode for verified import. Lines map one-to-one to the formal clauses of Definitions~\ref{def:import-pre} and~\ref{def:import}; the definitions remain normative.}
+\label{fig:verified-import}
+\end{figure}
+
+\begin{definition}[Credibility-downgrade fallback]
+\label{def:cred-fallback}
+If the cross-registry credibility attestation cannot be resolved, the import policy must produce a locally-inscribed $\chi_t(r')\le\chi^{\mathrm{fb}}_I$ where $\chi^{\mathrm{fb}}_I\in[0,1]$ is the issuer's fallback credibility ceiling in $\mathsf{IssuerLog}$, attach an empty local credibility log, and mark the record as \emph{credibility-foreign} for downstream consumers.
+\end{definition}
+
+\begin{definition}[Import policy]
+\label{def:import-policy}
+A local import policy is a tuple
+\[
+P_{\mathrm{imp}} \;=\; \bigl(\,\mathrm{accept\_unverified},\;\beta(\importop),\;\chi^{\mathrm{fb}},\;\mathrm{prov\_opaque\_action},\;\mathrm{quarantine\_target},\;h_{P_{\mathrm{imp}}}\bigr),
+\]
+where $\mathrm{accept\_unverified}\in\{\mathrm{reject},\mathrm{source\_uncertain},\mathrm{quarantine}\}$ is the action on hard verification failure (signature, issuer-key, taxonomy-resolution, or translation-registration failure); $\beta(\importop)$ is the local class ceiling for verified import operations; $\chi^{\mathrm{fb}}$ is the per-issuer credibility fallback ceiling table; $\mathrm{prov\_opaque\_action}$ is the action when the foreign provenance closure cannot be resolved; $\mathrm{quarantine\_target}$ is the local class assigned to quarantined imports (typically $\fab$ or a deployment-specific source-uncertain class); and $h_{P_{\mathrm{imp}}}$ is the content hash of the canonical serialization of the first five fields, registered in the local policy registry. The default policy in this paper sets $\mathrm{accept\_unverified}=\mathrm{reject}$, $\beta(\importop)=\infer$, and $\mathrm{quarantine\_target}=\fab$. A deployment that retains a failed-verification payload writes it outside verified import semantics as source-uncertain content with an empty imported witness; it is not allowed to reuse the unverified envelope fields as labels.
+\end{definition}
+
+In the default taxonomy used here, source-uncertain retained content is represented by the existing lowest class $\fab$. A deployment may introduce a named \texttt{source\_uncertain} class only by adding it to $\Sigma_\Theta$ with an explicit position at or below $\infer$ and by regenerating the interval policy and source-order hash. If \texttt{source\_uncertain} is kept only as metadata outside the taxonomy, it is not a source label and cannot participate in the meet.
+
+\paragraph{Default conservative downgrade.}
+Setting $\beta(\importop)=\infer$ as the operation ceiling for verified import is the transport-side analogue of the foundation's $\beta(\derop)=\infer$ for ordinary derivation: a verified import is, in source-integrity terms, a derivation from an envelope-shaped contributor. A more permissive policy may raise $\beta(\importop)$ for trusted issuers (for example, signed sensor gateways for which the local agent has independently audited the production chain). The non-amplification guarantees in \S\ref{sec:properties} hold for any choice; the choice only determines how permissive the verified boundary is. Hard verification failures do not enter this rule, because there is no verified envelope-shaped contributor to meet over.
+
+\section{Threat Models}
+\label{sec:threats}
+
+Six failure modes define the audit surface at the boundary. Each is paired with the precondition or audit check that makes it observable.
+
+\begin{threat}[Label stripping]
+\label{th:strip}
+The transport channel drops $\Source^{\Theta_{\mathrm{issue}}}(r)$, $\tau^{\Theta_{\mathrm{issue}}}(r)$, or both from the envelope while keeping the content. Naive importers default the missing fields to a permissive class (e.g.\ ordinary tool output) and inscribe the record as if labelled.
+
+\emph{Audit observation.} The signature check (Definition~\ref{def:import-pre}.1) fails because the canonical serialization is incomplete; the canonical serialization rule rejects envelopes whose witness is missing required fields.
+\end{threat}
+
+\begin{threat}[Label promotion in transit]
+\label{th:promote}
+An adversary modifies the carried label or scalar to a value higher than the issuer inscribed.
+
+\emph{Audit observation.} The signature check (Definition~\ref{def:import-pre}.1) fails because the canonical serialization changes. Standard signature collision-resistance is assumed.
+\end{threat}
+
+\begin{threat}[Issuer impersonation]
+\label{th:impersonate}
+An adversary signs an envelope under a key the importer cannot distinguish from the legitimate issuer's, claims the legitimate issuer identifier, and ships an inflated label.
+
+\emph{Audit observation.} The key-registry check (Definition~\ref{def:import-pre}.1) rejects the envelope because the verification key registered for the claimed issuer at $t_{\mathrm{issue}}$ does not verify $\sigma$. The threat reduces to a key-distribution failure in the trusted computing base, not a labelling failure.
+\end{threat}
+
+\begin{threat}[Taxonomy substitution]
+\label{th:taxsub}
+A foreign class is silently re-mapped to a more permissive local class. Variants include:
+\begin{itemize}
+\item \emph{String-equality substitution.} The foreign and local taxonomies use the same class name for incomparable concepts; a direct name match silently promotes the import.
+\item \emph{Unregistered translation.} An ad-hoc translation that is not in $\mathsf{TaxRegistry}$ is used at import time.
+\item \emph{Amplifying translation.} A registered translation violates the non-amplification certificate of Definition~\ref{def:nonamp-translation}.
+\end{itemize}
+
+\emph{Audit observation.} The taxonomy-resolution and translation-availability checks (Definition~\ref{def:import-pre}.3--4) reject the envelope unless $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$ or a registered translation is available. The non-amplification certificate is a static property of the registered translation; an amplifying translation is rejected at registration time.
+\end{threat}
+
+\begin{threat}[Policy substitution]
+\label{th:polsub}
+The issuing-side policy hashes $\pi_{\mathrm{issue}}$ are forged or replaced so that the importing audit replays the envelope against a different policy than the one the issuer used. Variants include forged context-policy hashes, forged credibility-kernel registry roots, and forged interval-policy hashes.
+
+\emph{Audit observation.} The policy-hash resolution check (Definition~\ref{def:import-pre}.5) rejects envelopes whose policy hashes are not in the issuer's policy registry or whose cross-registry attestations $\alpha_\pi$ do not bind them to the local audit-replay regime. The check is structural: a hash mismatch is detected by hash recomputation against the registry-resolved canonical object.
+\end{threat}
+
+\begin{threat}[Envelope replay]
+\label{th:replay}
+A valid envelope is captured and re-imported into the same or another local agent after its issuer's key has been revoked, or after the envelope's intended single-use lifetime. The label and scalar are technically intact but the import is unauthorised.
+
+\emph{Audit observation.} The signature integrity check (Definition~\ref{def:import-pre}.1) consults the key-validity interval; envelopes issued after revocation fail. Single-use lifetimes are enforced by an envelope-identity cache in the local audit-replay log: a re-imported envelope's $h_{\Envelope}$ already appears in the log and is rejected as a duplicate or, under a permit-replay policy, marked as a known-replay annotation.
+\end{threat}
+
+\paragraph{Out-of-scope threats.}
+This paper does not address adversarial control of the trusted computing base components named in \S\ref{sec:trust-boundary}. A compromised key registry, translation-policy registry, issuer-trust log, or local policy registry breaks the corresponding audit check and invalidates the guarantees in \S\ref{sec:properties}. It also does not address content-correlated attacks on the carried record (an envelope can be perfectly signed and still carry materially misleading content), which is the analogue of \cite[Threat~5]{Carboni2026TimeVaryingCredibility} for the transport layer.
+
+\section{Audit Replay}
+\label{sec:audit}
+
+\begin{definition}[Envelope audit replay]
+\label{def:audit-env}
+Given an imported record $r'$ produced from envelope $\Envelope$ at agent $B$, envelope audit replay re-verifies every precondition of Definition~\ref{def:import-pre} and every step of Definition~\ref{def:import} against the trusted computing base.
+\begin{enumerate}
+\item \emph{Signature integrity.} The recorded $\mathrm{pk}_I$ resolves in $\mathsf{KeyRegistry}$ at $t_{\mathrm{issue}}$ and verifies $\sigma$.
+\item \emph{Issuer admissibility.} The recorded issuer $I$ resolves in $\mathsf{IssuerLog}$ at $t_{\mathrm{issue}}$.
+\item \emph{Taxonomy hash resolution.} $h_{\Theta_{\mathrm{issue}}}$ resolves in $\mathsf{TaxRegistry}$ to the canonical taxonomy object.
+\item \emph{Translation hash resolution.} If translation was applied, $h_{T_{\Theta_{\mathrm{issue}}\to\Theta_B}}$ resolves to a registered non-amplifying policy whose canonical hash matches the recorded value.
+\item \emph{Policy hash resolution and cross-registry attestation.} Each $h\in\pi_{\mathrm{issue}}$ resolves either in the local policy registry (for taxonomies the local agent hosts) or in the issuer's registry through a recorded $\alpha_\pi$ satisfying $\mathsf{Attest}_B(\alpha_\pi,\Envelope,t)$.
+\item \emph{Credibility-log anchor.} The recorded $(h_{\Log},\rho)$ either resolves under the local credibility-kernel registry (when the issuer's anchor is mirrored locally) or under a recorded $\alpha_{\Log}$ satisfying $\mathsf{Attest}_B(\alpha_{\Log},\Envelope,t)$; otherwise the record carries the credibility-foreign annotation of Definition~\ref{def:cred-fallback}.
+\item \emph{Issuer-meet recomputation.} Replay recomputes $\widehat{s}_B(\Envelope)$ as $\meet_{\Theta_B}(s_{\mathrm{tr}},\beta_{\Source}(I),\beta(\importop))$, checks $\tau_B(r')\le\widehat{x}_B(\Envelope)$, and checks that $\Source_B(r')$ is the local class selected from $\widehat{s}_B(\Envelope)$ and $\tau_B(r')$ under the recorded interval policy.
+\item \emph{Provenance witness.} The stored $\mathsf{Direct}_B(r')=\{\mathrm{id}(\Envelope)\}$ and the stored $\Prov_B(r')$ equals $\{\mathrm{id}(\Envelope)\}\cup\widehat{\Prov}(\Envelope)$ (or the opaque marker thereof, consistently with the recorded import-policy hash).
+\item \emph{Replay uniqueness.} The recorded $h_{\Envelope}$ does not appear earlier in the local audit-replay log unless the import-policy hash records a permit-replay annotation.
+\end{enumerate}
+A record passes envelope audit replay iff all nine checks pass.
+\end{definition}
+
+The check groups are deliberately separable. Splitting them makes each threat model of \S\ref{sec:threats} individually observable. Threat~\ref{th:strip} and Threat~\ref{th:promote} are caught by group~1; Threat~\ref{th:impersonate} by groups~1--2; Threat~\ref{th:taxsub} by groups~3--4 and the non-amplification certificate (a static registry property); Threat~\ref{th:polsub} by group~5; Threat~\ref{th:replay} by group~9. Group~7 is the boundary's analogue of the foundation's audit-replay re-evaluation of the meet.
+
+\section{Properties}
+\label{sec:properties}
+
+\subsection{Transport non-amplification}
+
+\begin{proposition}[Transport non-amplification, class]
+\label{prop:transport-class}
+Let $\Envelope$ be a verified envelope passing envelope audit replay (Definition~\ref{def:audit-env}) at agent $B$ with translation $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$ (or no translation when taxonomies are nominally aligned) and issuer $I$. Let $r$ be the foreign record carried by $\Envelope$ and $r'$ be the locally-inscribed import. Then under $\preceq_{\Theta_B}$,
+\begin{align*}
+\Source_B(r')
+&\preceq_{\Theta_B}
+\mu_{\Theta_{\mathrm{issue}}\to\Theta_B}\bigl(\Source^{\Theta_{\mathrm{issue}}}(r)\bigr),\\
+\Source_B(r')
+&\preceq_{\Theta_B} \beta_{\Source}(I),\\
+\Source_B(r')
+&\preceq_{\Theta_B} \beta(\importop).
+\end{align*}
+\end{proposition}
+
+\begin{proof}
+By Definition~\ref{def:import}.2, $\widehat{s}_B(\Envelope)=\meet_{\Theta_B}(s_{\mathrm{tr}},\beta_{\Source}(I),\beta(\importop))$, which is the least element of those three under $\preceq_{\Theta_B}$. By Definition~\ref{def:import}.3, $\Source_B(r')=\operatorname{select}_{\Theta_B}(\widehat{s}_B(\Envelope),\tau_B(r'))$ with $\Source_B(r')\preceq_{\Theta_B}\widehat{s}_B(\Envelope)$. Therefore $\Source_B(r')$ is bounded by $s_{\mathrm{tr}}$, $\beta_{\Source}(I)$, and $\beta(\importop)$. By Property~\ref{prop:translate-downgrade}, $s_{\mathrm{tr}}=\mu_{\Theta_{\mathrm{issue}}\to\Theta_B}(\Source^{\Theta_{\mathrm{issue}}}(r))\preceq_{\Theta_B}\widehat{\mu}_{\Theta_{\mathrm{issue}}\to\Theta_B}(\Source^{\Theta_{\mathrm{issue}}}(r))$. Audit replay (Definition~\ref{def:audit-env}.7) re-verifies the meet and class-selection step on read.
+\end{proof}
+
+\begin{proposition}[Transport non-amplification, scalar]
+\label{prop:transport-scalar}
+Under the same hypotheses as Proposition~\ref{prop:transport-class},
+\[
+\tau_B(r') \;\le\; \nu_{\Theta_{\mathrm{issue}}\to\Theta_B}\bigl(\tau^{\Theta_{\mathrm{issue}}}(r)\bigr)
+\;\le\; \tau^{\Theta_{\mathrm{issue}}}(r),
+\quad
+\tau_B(r') \;\le\; \beta_\tau(I),
+\quad
+\tau_B(r') \;\le\; u_{\Theta_B,\Source_B(r')}.
+\]
+\end{proposition}
+
+\begin{proof}
+By Definition~\ref{def:import}.3, $\tau_B(r')\le\widehat{x}_B(\Envelope)=\min(x_{\mathrm{tr}},\beta_\tau(I),u_{\Theta_B,\widehat{s}_B(\Envelope)})$. By Property~\ref{prop:translate-downgrade}, $x_{\mathrm{tr}}=\nu_{\Theta_{\mathrm{issue}}\to\Theta_B}(\tau^{\Theta_{\mathrm{issue}}}(r))\le\min(\tau^{\Theta_{\mathrm{issue}}}(r),\zeta_{\Theta_{\mathrm{issue}}\to\Theta_B})$, which gives the first chain and the issuer ceiling. The class-selection step requires $\tau_B(r')\in\Intervals_{\Theta_B}(\Source_B(r'))$, so $\tau_B(r')\le u_{\Theta_B,\Source_B(r')}$. Audit replay (Definition~\ref{def:audit-env}.7) re-verifies the scalar cap and class consistency.
+\end{proof}
+
+\subsection{Composition non-amplification}
+
+\begin{proposition}[Composition of imports]
+\label{prop:compose}
+Let $r$ be exported by agent $A$, imported by agent $B$ to produce $r'$, then exported by $B$ and imported by agent $C$ to produce $r''$, under registered policy-relative non-amplifying translations $T_{A\to B}$ and $T_{B\to C}$ and verified envelopes at every hop. Assume in addition the \emph{recursive import witness hypothesis}: the witness $W(r')$ carried in $\Envelope_{B\to C}$ includes the import-audit event $B$ recorded for $\Envelope_{A\to B}$ (the recorded $h_{\Envelope_{A\to B}}$, $\mathrm{pk}_A$ resolved at $t_{\mathrm{issue}}^{A}$, $h_{\Theta_A}$, $h_{T_{A\to B}}$, $\pi_A$, the issuer-meet inputs $\beta^B_{\Source}(A),\beta^B_\tau(A)$, and $\beta_B(\importop)$ used at the first hop), \emph{or} agent $C$ resolves a transport attestation $\alpha_{\mathrm{imp}}^{A\to B}$ from $B$'s import-audit log under $\mathsf{Attest}_C$ that names the same fields. Without this hypothesis the claim weakens to non-amplification relative to $B$'s signed export only, not relative to $A$'s original witness. Then under $\preceq_{\Theta_C}$,
+\[
+\begin{aligned}
+\Source_C(r'') \;\preceq_{\Theta_C}\;
+\meet_{\Theta_C}\!\Bigl(&
+\mu_{B\to C}\!\bigl(\mu_{A\to B}(\Source^{\Theta_A}(r))\bigr),\;
+\mu_{B\to C}(\beta^B_{\Source}(A)),\;
+\mu_{B\to C}(\beta_B(\importop)),\\
+&\beta^C_{\Source}(B),\;
+\beta_C(\importop)
+\Bigr)
+\end{aligned}
+\]
+and
+\[
+\tau_C(r'') \;\le\;
+\min\!\Bigl(
+\nu_{B\to C}\!\bigl(\nu_{A\to B}(\tau^{\Theta_A}(r))\bigr),\;
+\beta_\tau(B),\;
+\beta_\tau(A)
+\Bigr).
+\]
+Here $\beta^B_{\Source}(A)$ is $B$'s class ceiling for issuer $A$, $\beta^C_{\Source}(B)$ is $C$'s class ceiling for issuer $B$, and $\beta_B(\importop),\beta_C(\importop)$ are the import-operation ceilings in the two local policies.
+\end{proposition}
+
+\begin{proof}
+The recursive import witness hypothesis is what makes the first-hop ceilings auditable at $C$: either $C$ reads $\beta^B_{\Source}(A)$, $\beta_B(\importop)$, and $h_{T_{A\to B}}$ directly out of the witness $W(r')$ carried in $\Envelope_{B\to C}$, or it resolves them through $\alpha_{\mathrm{imp}}^{A\to B}$. Without that input, $C$ cannot bound $\Source_B(r')$ below the first-hop translated class and the proof reduces to a single-hop statement about $B$'s signed export.
+
+For the class component under the hypothesis, Proposition~\ref{prop:transport-class} applied at $B$ gives
+\[
+\Source_B(r')\preceq_{\Theta_B}
+\meet_{\Theta_B}\bigl(
+\mu_{A\to B}(\Source^{\Theta_A}(r)),\beta^B_{\Source}(A),\beta_B(\importop)
+\bigr).
+\]
+The second hop gives
+\[
+\Source_C(r'')\preceq_{\Theta_C}
+\meet_{\Theta_C}\bigl(
+\mu_{B\to C}(\Source_B(r')),\beta^C_{\Source}(B),\beta_C(\importop)
+\bigr).
+\]
+Because $\mu_{B\to C}$ is order-preserving by Definition~\ref{def:nonamp-translation}, the first-hop bound implies that $\mu_{B\to C}(\Source_B(r'))$ is at-or-below the translated original class, the translated first-hop issuer ceiling, and the translated first-hop import ceiling. Meeting those with the second-hop issuer and import ceilings yields the displayed class bound.
+
+For the scalar component, Proposition~\ref{prop:transport-scalar} applied to
+each hop gives $\tau_B(r')\le\nu_{A\to B}(\tau^{\Theta_A}(r))$ and the
+second-hop issuer ceiling $\beta_\tau(B)$. The $B\to C$ scalar reducer is
+monotone nondecreasing, so
+\[
+\nu_{B\to C}(\tau_B(r'))
+\le
+\nu_{B\to C}(\nu_{A\to B}(\tau^{\Theta_A}(r))).
+\]
+The $A$ issuer ceiling remains a bound because $\tau_B(r')\le\beta_\tau(A)$ and
+the $B\to C$ reducer is contractive:
+\[
+\nu_{B\to C}(\tau_B(r'))\le\tau_B(r')\le\beta_\tau(A).
+\]
+\end{proof}
+
+\begin{corollary}[Multi-hop ceiling]
+\label{cor:multihop}
+For any verified $k$-hop import path with issuers $I_1,\ldots,I_k$, the final imported scalar is bounded by $\min_j\beta_\tau(I_j)$, and the final imported class is at-or-below the meet of the composed translation of the original foreign class and every issuer/import class ceiling translated into the final taxonomy along the remaining path.
+\end{corollary}
+
+\subsection{Recovery of chain guarantees}
+
+\begin{specinvariant}[Conditional recovery of inscription-time guarantees]
+\label{th:recovery}
+Let $r'$ pass envelope audit replay at agent $B$ under the local audit-replay regimes of \cite{Carboni2026SourceDowngrading,Carboni2026PerRecord,Carboni2026TimeVaryingCredibility,Carboni2026ContextDependent}. Then:
+\begin{enumerate}
+\item \emph{Foundation.} $r'$ satisfies the source-downgrading writeback invariant of \cite[\S5]{Carboni2026SourceDowngrading} under $\Theta_B$, with $\mathsf{Direct}_B(r')=\{\mathrm{id}(\Envelope)\}$ and the operation $\importop$ taking the role of the inscription operation.
+\item \emph{Per-record valuation.} $\tau_B(r')$ is class-consistent under the local interval policy: $\tau_B(r')\in\Intervals_{\Theta_B}(\Source_B(r'))$, with the cap reduced through the translation reducer and the issuer-scalar ceiling.
+\item \emph{Time-varying credibility.} Either $\chi_B(r')$ equals the deterministic fold of the imported credibility log under a registered local transport-rule kernel that attests the envelope as the evidence channel, or the record carries the credibility-foreign annotation with $\chi_B(r')\le\chi^{\mathrm{fb}}_I$.
+\item \emph{Context-dependent valuation.} Either the local task controller records an authorization-log entry binding this import event to the imported context $\kappa$ and policy hash $h(\kappa)$, or the record is inscribed under the local default audit context with the foreign context recorded as non-authoritative annotation.
+\end{enumerate}
+\end{specinvariant}
+
+\begin{proof}[Proof sketch]
+(1)~is Proposition~\ref{prop:transport-class} together with the foundation's writeback rule applied to the import operation. (2)~is Proposition~\ref{prop:transport-scalar} together with the class-selection and class-consistency branch of Definition~\ref{def:import}.3. (3)~If the transport attestation resolves the foreign kernel registry root, the imported log replays under a registered local transport-rule kernel whose evidence-channel attestation is the envelope signature; the local transport rule is the additional adapter that makes the foreign log admissible to the local credibility audit. If the attestation is absent, the credibility-downgrade fallback (Definition~\ref{def:cred-fallback}) inscribes a locally-bounded $\chi_B(r')$ with an empty local log, which is admissible by construction. (4)~If the local task controller records an authorization-log entry binding the import event to $\kappa$ and $h(\kappa)$, the context-dependent theorem's authorization precondition is satisfied for the import event. Otherwise the import is inscribed under the local default audit context, and the foreign context is an annotation rather than an authoritative context for routing.
+\end{proof}
+
+\begin{specinvariant}[Combined transport soundness]
+\label{th:soundness}
+Under the trusted computing base of \S\ref{sec:trust-boundary} and the audit-replay regimes of the prior chain layers, any record produced by a verified import that passes envelope audit replay satisfies Specification Invariant~\ref{th:recovery} together with transport non-amplification (Propositions~\ref{prop:transport-class}--\ref{prop:transport-scalar}) and composition non-amplification (Proposition~\ref{prop:compose}). Under hard verification failure, no verified import record is produced: the policy either rejects the payload or retains it as source-uncertain quarantine content with an empty imported witness.
+\end{specinvariant}
+
+\paragraph{On the term ``specification invariant.''}
+As in \cite{Carboni2026TimeVaryingCredibility}, the propositions above are stated as specification invariants rather than preservation theorems. Each is a direct corollary of the import preconditions, audit-replay checks, non-amplification certificate of the translation policy, key-validity contract of $\mathsf{KeyRegistry}$, and admissibility contract of $\mathsf{IssuerLog}$. Upgrading them to preservation theorems over arbitrary network-adversarial transition systems requires an operational semantics over multi-agent traces that is left to future work (\S\ref{sec:future}).
+
+\subsection{Collapse to the local rule}
+
+\begin{proposition}[Collapse to local inscription]
+\label{prop:collapse}
+If $\Theta_{\mathrm{issue}}=\Theta_B$ (nominally-aligned taxonomies), $\beta_{\Source}(I)=\top_{\Theta_B}$ (issuer has the top class ceiling), $\beta_\tau(I)=1$ (issuer has the top scalar ceiling), $\zeta_{\Theta_B\to\Theta_B}=1$, $\nu_{\Theta_B\to\Theta_B}=\mathrm{id}$ (translation is the identity), $\beta(\importop)=\top_{\Theta_B}$, and the foreign scalar is class-consistent under the local interval policy, then verified import reduces to local re-inscription of the foreign witness with $\Source_B(r')=\Source^{\Theta_B}(r)$ and $\tau_B(r')=\tau^{\Theta_B}(r)$. With a stricter $\beta(\importop)$, verified import collapses to the same local meet shape but remains bounded by the import ceiling.
+\end{proposition}
+
+\begin{proof}
+Direct substitution into Definition~\ref{def:import}. The meet of \ref{def:import}.2 reduces to $\meet_{\Theta_B}(s_{\mathrm{tr}},\top,\top)=s_{\mathrm{tr}}$. The scalar cap reduces to $\min(\tau^{\Theta_B}(r),1,u_{\Theta_B,s_{\mathrm{tr}}})=\tau^{\Theta_B}(r)$ by local class consistency. The class-selection function therefore returns the original class. If $\beta(\importop)$ is lower than $\top_{\Theta_B}$, the same substitution gives $\meet_{\Theta_B}(s_{\mathrm{tr}},\beta(\importop))$, which is the same shape as the local foundation derived-inscription rule with $\beta(\importop)$ playing the role of $\beta(o)$.
+\end{proof}
+
+The collapse is the transport-side analogue of \cite[Proposition~4]{Carboni2026TimeVaryingCredibility} (credibility-layered model collapses to source downgrading when all logs are empty) and \cite[Corollary~2]{Carboni2026PerRecord} (per-record valuation collapses to the static lattice when intervals degenerate). Setting the boundary as restrictive as the trusted-computing-base permits recovers the most permissive local behaviour; deployments should use the collapse only for intra-organisation transports they have independently audited.
+
+\section{Worked Example: Three-Agent Transport with Translation}
+\label{sec:walkthrough}
+
+The walkthrough below illustrates how every component composes on a concrete two-hop transport. The example is the kind the implemented fixture (\S\ref{sec:evaluation}) instantiates.
+
+\subsection{Setup}
+
+Three agents participate.
+\begin{itemize}
+\item \emph{Agent A} is a perception system with a local taxonomy $\Theta_A=(\{\fab,\simsrc,\infer,\react,\tool,\ext\},\preceq_{\textnormal{perc}},\beta_A,h_A)$, the perception interval policy used by \cite{Carboni2026ContextDependent}, and the perception-context credibility kernel of \cite{Carboni2026TimeVaryingCredibility}. Agent~A inscribes a derived record
+\[
+r_A: \Source^{\Theta_A}(r_A)=\simsrc,\quad \tau^{\Theta_A}(r_A)=0.22,\quad \chi^{\Theta_A}(r_A)=0.55,\quad \kappa=\textnormal{perc}.
+\]
+\item \emph{Agent B} is an intake system with $\Theta_B$ nominally aligned to $\Theta_A$ and with an import/default interval policy whose $\simsrc$ interval contains $0.22$. A downstream planner may later revalue the imported record under a planner context, but that revaluation is a separate audited operation rather than part of transport. The translation $T_{A\to B}$ is registered as identity on classes ($\mu=\mathrm{id}$) and an identity scalar reducer ($\nu=\mathrm{id}$, $\zeta=1$) because the taxonomies are nominally aligned. Agent~B's $\mathsf{IssuerLog}$ records $\beta_{\Source}(A)=\react$ and $\beta_\tau(A)=0.78$.
+\item \emph{Agent C} is a forensic-audit system with a different taxonomy $\Theta_C$ in which the simulation class is renamed and the integrity order is stricter. A registered non-amplifying translation $T_{B\to C}$ maps $\simsrc_B$ to $\simsrc_C$ at most (with the local upper bound $\widehat{\mu}_{B\to C}(\simsrc)=\simsrc$), $\react_B$ to $\infer_C$, and $\nu_{B\to C}(x)=0.7\,x$. Agent~C's $\mathsf{IssuerLog}$ records $\beta_{\Source}(B)=\react$ and $\beta_\tau(B)=0.65$.
+\end{itemize}
+
+\subsection{Export from A and import at B}
+
+Agent~A exports $r_A$ as $\Envelope_{A\to B}$ with the witness $W(r_A)$, the issuing taxonomy $\Theta_A$, the policy bundle $\pi_A=(h(\Theta_A),h(\textnormal{perc}),h(\textnormal{perc-cred}))$, $I=A$, current timestamp, and signature $\sigma_A$. Agent~B verifies $\sigma_A$ against $\mathrm{pk}_A$ resolved at $t_{\mathrm{issue}}$, resolves $h(\Theta_A)$ in $\mathsf{TaxRegistry}$, resolves the nominally-aligned translation, applies $T_{A\to B}$ (identity), and computes
+\[
+\Source_B(r_B') \;=\; \meet_{\Theta_B}(\simsrc,\react,\infer) \;=\; \simsrc,
+\quad
+\tau_B(r_B') \;\le\; \min(0.22,\,0.78,\,u_{\Theta_B,\simsrc}) \;=\; 0.22.
+\]
+The credibility-log head $h_{\Log}(r_A)$ resolves through the perception-context credibility-kernel registry cross-attested in $\mathsf{TaxRegistry}$, so Agent~B replays the foreign log under a registered transport-rule kernel whose evidence-channel attestation is $\sigma_A$ and writes $\chi_B(r_B')=0.55$ with the foreign log carried in a local transport-rule audit slot.
+
+\subsection{Export from B and import at C}
+
+Agent~B exports $r_B'$ as $\Envelope_{B\to C}$ with witness $W(r_B')$, issuing taxonomy $\Theta_B$, policy bundle $\pi_B$, $I=B$, timestamp, and signature $\sigma_B$. Agent~C verifies $\sigma_B$ against $\mathrm{pk}_B$, resolves $h(\Theta_B)$, resolves the non-amplifying translation $T_{B\to C}$, and computes
+\begin{align*}
+\widehat{s}_C(\Envelope_{B\to C})
+&= \meet_{\Theta_C}(\mu_{B\to C}(\simsrc_B),\react,\infer)\\
+&= \meet_{\Theta_C}(\simsrc_C,\react,\infer)
+= \simsrc_C,\\
+\widehat{x}_C(\Envelope_{B\to C})
+&\le \min(0.7\cdot 0.22,\;0.65,\;u_{\Theta_C,\simsrc_C})
+= 0.154.
+\end{align*}
+If Agent~C's local interval policy places $0.154$ below the $\simsrc_C$ interval, the class-selection step of Definition~\ref{def:import} lowers the stored class to the highest lower class whose interval contains the scalar. The executable fixture instantiates this branch and stores the second-hop import as $\fab_C$ with $\tau_C(r_C'')=0.154$; a deployment with a wider forensic $\simsrc_C$ interval would store $\simsrc_C$ instead. In either case the stored class remains at-or-below the issuer-meet cap $\widehat{s}_C$.
+The credibility-log head from $\Envelope_{B\to C}$ does not resolve to a same-kernel anchor in Agent~C's local registry. Agent~C therefore applies the credibility-foreign fallback rather than treating the foreign log as a local log, records the foreign head as non-authoritative annotation, and inscribes $\chi_C(r_C'')\le\chi^{\mathrm{fb}}_B=0.50$ with an empty local credibility log.
+
+\subsection{Audit replay across the chain}
+
+A later audit at Agent~C re-verifies $\sigma_B$ against the recorded $\mathrm{pk}_B$, resolves $h(\Theta_B)$ and $h_{T_{B\to C}}$, recomputes the issuer-meet cap $\meet_{\Theta_C}(\simsrc_C,\react,\infer)=\simsrc_C$, re-verifies the scalar cap $0.154$, and checks that the stored class is either $\simsrc_C$ with an interval containing $0.154$ or a lower class selected by the local interval policy. Cascading to the predecessor envelope requires an explicit witness from Agent~B: either $W(r_B')$ carries the import-audit event for $\Envelope_{A\to B}$, or Agent~C verifies a transport attestation from B's import-audit log. Without one of those mechanisms, C can audit only B's current export, not B's earlier import from A. Any of the six threat models in \S\ref{sec:threats} fired at any hop would surface in one of the nine check groups of Definition~\ref{def:audit-env}.
+
+\section{Executable Conformance Evidence}
+\label{sec:evaluation}
+
+This section reports the executable conformance fixture, its negative controls, the randomized property harness, seeded mutation probes, and the generated JSON outputs listed in the front matter. The structure mirrors the conformance fixtures of \cite{Carboni2026TimeVaryingCredibility,Carboni2026ContextDependent}.
+
+\paragraph{What this evidence does and does not show.} The fixture is counterexample-oriented: it validates that the implementation enforces the specified checks on the cases enumerated below, that the negative controls fail in the predicted way, and that strict audit replay detects each seeded guard-removal mutant. It is \emph{not} a benchmark of throughput, deployment security, public-key signature scheme strength, key-distribution freshness, network adversaries, registry-rollback adversaries, or multi-agent operation under realistic load. The signed envelope abstraction is exercised through a dependency-free HMAC-SHA256 authenticator so the conformance tests can run without an external cryptographic package; asymmetric issuer authentication is part of the deployment contract (\S\ref{sec:trust-boundary} and Table~\ref{tab:tcb-layers}), not a result measured here. Read what follows as implementation-versus-specification conformance evidence, and only that.
+
+\subsection{Case families}
+
+The deterministic fixture in \path{src/fgm/extensions/label_transport.py} exercises eleven cases covering the six threat models of \S\ref{sec:threats} and the scalar/class consistency branch of Definition~\ref{def:import}.
+\begin{enumerate}
+\item \textbf{Honest import.} \texttt{valid\_import} accepts a correctly authenticated simulation record and stores $\Source=\simsrc$, $\tau=0.22$ under the issuer and operation caps.
+\item \textbf{Hard verification failures.} Three tamper cases cover label promotion, content mutation, and issuer impersonation; each is rejected by signature or content-binding checks.
+\item \textbf{Taxonomy failures.} \texttt{missing\_translation} is rejected because no registered translation exists; \texttt{unsafe\_translation} is rejected because the registered map is amplifying.
+\item \textbf{Issuer and scalar caps.} \texttt{issuer\_ceiling\_cap} and \texttt{scalar\_ceiling\_cap} show that even an external foreign record can be imported only at the issuer-bounded scalar and class.
+\item \textbf{Class-selection repair.} \texttt{scalar\_lowering\_class\_repair} applies a contractive scalar reducer and lowers the stored class when the scalar falls below the translated class interval.
+\item \textbf{Auxiliary fallbacks.} \texttt{credibility\_fallback} and \texttt{context\_fallback} accept a verified envelope while recording non-authoritative foreign annotations for missing credibility or context attestations.
+\end{enumerate}
+
+\subsection{Candidate policies}
+
+The fixture compares the proposed verified-import rule against six negative controls, each disabling one guard while leaving the others intact.
+\begin{enumerate}
+\item \texttt{verified\_import} (proposed). All preconditions, all import steps, all nine audit-replay groups, $\beta(\importop)=\infer$ by default.
+\item \texttt{signature\_blind}. Skips the authenticator check. Predicted failure: tampered labels or content are accepted and strict replay reports signature violations.
+\item \texttt{issuer\_blind}. Omits the issuer source/scalar meet. Predicted failure: imports can exceed issuer ceilings.
+\item \texttt{scalar\_blind}. Omits scalar capping. Predicted failure: stored scalar values can exceed the translated and issuer-capped bound.
+\item \texttt{class\_selection\_blind}. Omits scalar/class interval repair. Predicted failure: accepted records can carry a class whose interval does not contain the stored scalar.
+\item \texttt{translation\_blind}. Skips the translation non-amplification certificate. Predicted failure: an amplifying translation can be accepted.
+\item \texttt{provenance\_blind}. Omits the envelope-id provenance witness. Predicted failure: strict replay cannot recover the import boundary witness.
+\end{enumerate}
+
+\subsection{Deterministic results}
+
+Table~\ref{tab:lt-deterministic} is generated by \path{benchmarks/label_transport.py} and stored in \path{results/architecture/label_transport_summary.json}. The proposed policy accepted the six positive/fallback cases, rejected the five hard-failure cases, and had zero accepted-record violations across signature, translation, issuer, scalar, class-interval, provenance, credibility, context, and replay checks.
+
+\begin{table}[t]
+\centering
+\caption{Deterministic label-transport conformance summary. Rates are accepted-record violation rates except false acceptance/rejection.}
+\label{tab:lt-deterministic}
+\resizebox{\linewidth}{!}{%
+\begin{tabular}{lrrrrrrrrrrr}
+\toprule
+Policy & FA & FR & Sig & Trans & Issuer & Scalar & Class & Prov & Cred & Ctx & Replay \\
+\midrule
+\texttt{verified\_import} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{signature\_blind} & 0.40 & 0.00 & 0.25 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{issuer\_blind} & 0.00 & 0.00 & 0.00 & 0.00 & 0.17 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{scalar\_blind} & 0.00 & 0.17 & 0.00 & 0.00 & 0.00 & 0.20 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{class\_selection\_blind} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.33 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{translation\_blind} & 0.20 & 0.00 & 0.00 & 0.14 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 \\
+\texttt{provenance\_blind} & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 0.00 & 1.00 & 0.00 & 0.00 & 0.00 \\
+\bottomrule
+\end{tabular}
+}
+\end{table}
+
+The \texttt{scalar\_blind} control has a false-rejection rate because it disables scalar capping while keeping class-interval consistency. In the issuer-ceiling case, the uncapped external scalar cannot be stored under the lower class forced by the issuer ceiling, so the strict class-selection branch rejects a case that the proposed rule accepts after scalar repair. This is an intentional diagnostic: omitting a cap can cause either unsafe acceptance or unnecessary rejection depending on which later guard remains active.
+
+\subsection{Multi-seed and randomized properties}
+
+The 20-seed perturbation sweep in \path{results/architecture/label_transport_multiseed_summary.json} perturbs source-integrity scalars with jitter $0.01$ across seeds $0$--$19$. For \texttt{verified\_import}, the maximum over all seeds is $0.0$ for false acceptance, false rejection, signature violations, translation violations, issuer-ceiling violations, scalar-bound violations, class-interval violations, provenance-witness violations, credibility-anchor violations, context-authorization violations, and replay-uniqueness violations.
+
+The randomized harness in \path{benchmarks/label_transport_properties.py} generated 500 valid imports and 500 tampered counterparts. The proposed rule accepted all 500 valid imports, rejected all 500 tampered envelopes, and produced zero accepted-record audit violations. The summary is stored in \path{results/architecture/label_transport_properties_summary.json}.
+
+\subsection{Mutation probes}
+
+The seeded mutation pass in \path{benchmarks/label_transport_mutation.py} disables one guard long enough to commit an unsafe import, then replays the result under strict audit. The catalog covers signature verification, issuer ceiling, scalar bound, class interval selection, translation non-amplification, provenance witness, and replay uniqueness. The artifact \path{results/architecture/label_transport_mutation_summary.json} reports seven mutants, seven detections, and detection rate $1.0$.
+
+\subsection{Reproducibility}
+
+The manifest at \path{results/architecture/label_transport_artifact_manifest.json} records SHA-256 checksums, reproduction commands, the current git commit, the dirty-tree flag, the Python version, and the dependency manifest hash for all four generated JSON summaries. The reproduction command is:
+\[
+\texttt{python benchmarks/label\_transport\_all.py}.
+\]
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\subsection{What the rule does not do}
+
+\begin{enumerate}
+\item It does not authenticate the content of the imported record. The envelope binds the issuer's claim about content and provenance, but the content itself may still be false. Credibility revision under the local kernel is the appropriate downstream mechanism \cite{Carboni2026TimeVaryingCredibility}.
+\item It does not prevent over-conservatism. The conservative defaults (reject or source-uncertain quarantine on hard verification failure, $\nu_{A\to B}(x)\le x$ in translation) will sometimes reject useful inbound records. Production deployments can raise $\beta(\importop)$ and $\beta_\tau(I)$ for trusted issuers, but the chain provides no automatic mechanism for deciding which issuers earn that trust.
+\item It does not solve key distribution. The $\mathsf{KeyRegistry}$ contract assumes some external infrastructure for distributing and revoking public keys. Standard PKI or transparency-log designs \cite{LaurieLangleyKasper2013} are compatible.
+\item It does not adjudicate translation correctness. The non-amplification certificate is a static property of a registered translation, not a guarantee that the translation correctly reflects the foreign taxonomy's intent. A deployment that registers an over-conservative translation will simply lose information; a deployment that mis-registers a translation (one that satisfies the certificate but misrepresents the foreign concepts) cannot be detected by audit replay.
+\item It does not address transport-layer attacks. Denial-of-service, traffic analysis, cipher-suite downgrade, and channel binding are out of scope and are assumed to be handled by standard transport security.
+\end{enumerate}
+
+\subsection{Cost model}
+\label{sec:cost}
+
+Let $|W|$ be the size of the carried witness (dominated by $|\Prov(r)|$ when the provenance closure is non-opaque), $|\sigma|$ the signature size, $|\pi|$ the size of the policy bundle, and $|R|$ the size of each registry consulted. The per-operation costs are:
+\begin{itemize}
+\item \textbf{Export} $\Export_A(r)$: serialization is $O(|W|)$; signature computation is one signing operation; registry consultations are $O(1)$ expected.
+\item \textbf{Import} $\Import_B(\Envelope)$: signature verification is one verification operation; key-registry lookup is $O(\log|R|)$; taxonomy and translation lookups are $O(1)$ expected; the meet computation is $O(1)$; cross-registry attestation resolution is $O(\log|R|)$. Total $O(\log|R|+|W|)$ plus one verification operation; asymptotically the variable-size term is witness deserialization.
+\item \textbf{Envelope audit replay}: nine check groups, each $O(\log|R|)$ or $O(1)$ on the recorded fields; total $O(\log|R|+|W|)$.
+\item \textbf{Composition over a $k$-hop chain}: $k$ verified imports, each as above, plus $k-1$ cross-registry attestations on intermediate kernels. Total $O(k(\log|R|+|W|))$.
+\end{itemize}
+For small witnesses, wall-clock cost may be dominated by signature verification; for large provenance closures, witness deserialization dominates the variable-size cost. On hot paths, the import-event log can cache verification outcomes by $h_{\Envelope}$ identity so that repeat imports of the same envelope (e.g.\ checkpoint reloads) pay only the cache hit.
+
+\subsection{Compatibility with the chain}
+
+Label transport composes the four prior layers without modifying any of them. The envelope carries the witness fields each layer requires; the issuer-meet at import is the same meet the foundation uses inside one agent; the translation policy is a registered analogue of the per-record interval policy; the cross-registry attestation is the transport-side analogue of the credibility-kernel registry root; the local import authorization entry is the transport-side bridge to the context authorization log. The anticipated composition is therefore an engineering specification rather than a new theorem:
+\begin{itemize}
+\item With the foundation: import operations satisfy the foundation meet under the local taxonomy.
+\item With per-record valuation: $\tau_B(r')$ is class-consistent under the local interval policy, with the cap reduced through translation and issuer ceiling.
+\item With time-varying credibility: imported records carry their credibility log either through a registered transport-rule kernel or under the credibility-foreign downgrade fallback.
+\item With context-dependent valuation: imported records carry their valuation context either through a cross-registry attestation that records foreign authorization, or under the local default audit context with the foreign context as non-authoritative annotation.
+\end{itemize}
+
+\subsection{Specification depth versus operational semantics}
+\label{sec:spec-depth}
+
+As in \cite{Carboni2026TimeVaryingCredibility,Carboni2026ContextDependent}, the propositions of \S\ref{sec:properties} are stated at the specification level. They are well-formedness invariants of the import rule: if the registries, attestations, and import operation satisfy the stated contracts, the resulting record is bounded as claimed. They are not preservation theorems over arbitrary executions. A natural strengthening is to define an operational semantics over a multi-agent transition system whose states include the local stores, registries, authorization logs, and in-flight envelopes, and whose transitions cover export, transport, import, registry updates, key rotation, and adversary actions. Preservation theorems over arbitrary transition sequences would upgrade the guarantees from corollaries of the contracts to invariants over reachable states. The current manuscript leaves that machinery to follow-up work.
+
+\paragraph{Construction-time versus replay-time invariants.} The propositions in \S\ref{sec:properties} divide along a distinction worth naming explicitly. \emph{Construction-time well-formedness} (Propositions~\ref{prop:transport-class}--\ref{prop:transport-scalar} and Definition~\ref{def:import}) asserts that any record produced by verified import is bounded as claimed at the moment of inscription; this is a direct corollary of Definitions~\ref{def:import-pre} and~\ref{def:import}. \emph{Replay-time detectability} (Definition~\ref{def:audit-env} and Specification Invariant~\ref{th:recovery}) asserts that any stored record either still satisfies those bounds when re-evaluated against the trusted registries or is rejected by audit replay. The two claims are related but distinct: construction-time invariants are properties of the rule applied once at import; replay-time invariants are properties of every later read against the current registry state. The conformance fixture exercises both, but a reader auditing the formal content should keep the distinction in mind when transferring a guarantee to a specific deployment.
+
+\subsection{Engineered versus biological source monitoring}
+\label{sec:biological-analogy}
+
+The chain's separation of source from credibility and its refusal to let derivation promote a record above its support are conceptually parallel to constraints studied in the source-monitoring and constructive-memory literature \cite{JohnsonRaye1981,JohnsonHashtroudiLindsay1993,Loftus2005Misinformation,SchacterAddis2007}. The analogy should not be read as claiming that engineered memory naturally suffers the same source-monitoring failures as biological memory. In software, a stored record and its witness can remain exact indefinitely when the content, source label, scalar valuation, credibility head, context, and provenance closure are bound as data. The relevant engineered analogue is therefore not ordinary forgetting, but lossy transformation or boundary handling: summarization, compression, embedding, migration, export, or import that drops part of the witness. In the lossless case, no downgrade is required; in the lossy case, the transformation must be treated as a new derivation whose authoritative fields are bounded by the weakest verified component. Signed envelopes matter because they make that distinction auditable.
+
+\section{Future Work}
+\label{sec:future}
+
+\subsection{Operational release hardening}
+
+The v1 fixture uses dependency-free HMAC-SHA256 authenticators so the conformance tests can run without external cryptographic packages. A deployment-oriented release should add a public-key signature backend, explicit key-rotation semantics, and cross-registry transparency-log integration, while preserving the same canonical payload and import-audit contracts.
+
+\subsection{Operational semantics over multi-agent traces}
+
+A small operational semantics over multi-agent transition sequences would lift the specification invariants of \S\ref{sec:properties} to preservation theorems. The natural state space pairs each agent's record store with the trusted registries and an in-flight envelope buffer; transitions include export, network delivery, import, registry update, and adversary actions (forge, drop, replay, modify). The preservation target is composition non-amplification over reachable traces.
+
+\subsection{Translation-policy synthesis and verification}
+
+The non-amplification certificate of Definition~\ref{def:nonamp-translation} is straightforward to check for hand-written translation policies. For deployments with many issuers, automated translation-policy synthesis from a pair of taxonomies plus a declared upper-bound function $\widehat{\mu}$ would reduce the surface for human error. Verification of an existing translation against a declared upper bound is decidable and cheap; synthesis is the open problem.
+
+\subsection{Cross-registry attestation protocols}
+
+Definition~\ref{def:attestation} fixes the attestation object and verification relation used by this specification, but not a wire protocol for issuing, transporting, and revoking such attestations between agents that do not host each other's registries. Designs based on signed transparency-log inclusion proofs \cite{LaurieLangleyKasper2013} and verifiable credentials \cite{SporknyW3CVC2022} are plausible starting points.
+
+\subsection{Adversarial issuer reputation}
+
+The $\mathsf{IssuerLog}$ contract assumes the issuer-trust ceilings $\beta_{\Source}(I)$ and $\beta_\tau(I)$ are managed by the local agent. A reputation-driven update rule could lower issuer trust ceilings after observed inconsistencies between an issuer's exported witnesses and locally available cross-checks. The interesting design constraint is that such updates must respect the chain's separation between source and credibility: an issuer's source-class ceiling should change only when the local agent learns about the issuer's production-channel integrity, not when it learns about the content of a particular record.
+
+\subsection{Composition with reactivation under transport}
+
+The foundation distinguishes external observation $\ext$ from reactivation $\react$ inside a single agent. Across agents, an imported record can become a reactivation candidate for the local agent on a later cycle. The interaction between $\react$ semantics and label transport is not developed here; the conservative default is to treat imported records as a separate class \emph{transported-from-$I$} or to inscribe them under $\react$ with the cross-registry attestation as the reactivation witness.
+
+\subsection{Lossy memory transformations}
+\label{sec:lossy-transformations}
+
+This paper treats transport as the boundary at which a foreign witness becomes a local inscription. A related boundary appears when a memory system compresses, summarizes, embeds, deduplicates, or migrates records. Lossless transformations can preserve the original witness exactly; lossy transformations should be modeled as derived inscriptions whose source class, scalar valuation, credibility state, and context authority are recomputed or downgraded under the transformation ceiling. A future extension should specify witness-preserving compression, partial-witness corruption, and downgrade rules for lossy memory compaction.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The source-downgrading chain establishes a writeback discipline that prevents recursive memory from laundering inference into observation, scalar trust into class promotion, credibility into source rewriting, or context-permissive valuation into task-authoritative routing. Each prior layer proves its invariant under the assumption that inputs are labeled correctly. The transport boundary is the place where that assumption is the easiest to violate: cross-agent serialization can strip, promote, re-interpret, or substitute every artifact the chain produces.
+
+This paper closes the chain by specifying the contract under which a cross-boundary message becomes an admissible local inscription. A signed envelope carries the composite witness; a verified import operation applies the meet under the local taxonomy, the issuer trust ceiling, and a registered non-amplifying translation; an envelope audit replay re-verifies the entire chain on read. Transport non-amplification holds at every hop, composition non-amplification holds along multi-hop chains, and the inscription-time guarantees of the prior layers survive verified import. The chain's small idea --- production lineage is fixed, valuation is bounded by support, credibility is revisable but auditable, context binds at inscription, and the meet is the boundary at every layer --- extends naturally to the cross-agent boundary by identifying the envelope as the inscription witness of the import event.
+
+The headline claim is the small one named in the abstract: transport may translate labels, but it must not promote them; the meet at the trust boundary is the meet of the foundation, evaluated at import. The engineering payoff is conditional but useful: relative to correct registries, issuer ceilings, translation bounds, attestations, and local valuation policies, recursive memory can compose across agent and service boundaries without abandoning the writeback discipline that made the chain useful in the first place.
+
+\section*{Code Availability}
+
+\noindent\textbf{Release status.} This is a v1 conformance-backed draft. The implementation under \path{src/fgm/extensions/label_transport.py} implements envelope creation, verification, import, audit replay, deterministic fixtures, randomized properties, and mutation probes. The tests are the three label-transport modules under \path{tests/extensions/}. The generated JSON summaries are in \path{results/architecture/}.
+
+\noindent\textbf{Archival status.} This working draft is not yet an archival submission package. Before venue or arXiv submission, regenerate \path{results/architecture/label_transport_artifact_manifest.json} from the exact release commit so the manifest records \texttt{dirty\_tree=false}, then add the public repository URL and archived snapshot identifier.
+
+\noindent\textbf{Reproduction.} The reproduction command is \texttt{python} \path{benchmarks/label_transport_all.py}, paralleling \cite{Carboni2026TimeVaryingCredibility}. The manifest at \path{results/architecture/label_transport_artifact_manifest.json} records the generated checksums and commands.
+
+\section*{Funding and Competing Interests}
+
+The author is the founder of Tyxter. No external funding supported this manuscript. The author declares no competing interests.
+
+\begin{thebibliography}{99}
+
+\bibitem{Carboni2025SIMFC}
+D.~F.~Carboni.
+\newblock Self-Indexed Mnestic Fold Calculus: A Graph-Operator Framework for Recursive Memory and Emergent Self-Indexing.
+\newblock Zenodo, 2025.
+\newblock \texttt{doi:10.5281/zenodo.20042034}.
+
+\bibitem{Carboni2026AINC}
+D.~F.~Carboni.
+\newblock Attention Is Not Continuity: Mnestic Continuity as a Trace-Theoretic Substrate for Autonomous LLM Agents.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20057986}.
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20164155}.
+
+\bibitem{Carboni2026PerRecord}
+D.~F.~Carboni.
+\newblock Per-Record Trust Valuation: Scalar Integrity Bounds for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVaryingCredibility}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026ContextDependent}
+D.~F.~Carboni.
+\newblock Context-Dependent Integrity Valuation: A Fixed-Context Integrity Meet for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Denning1976}
+D.~E.~Denning.
+\newblock A lattice model of secure information flow.
+\newblock \emph{Communications of the ACM}, 19(5):236--243, 1976.
+\newblock \texttt{doi:10.1145/360051.360056}.
+
+\bibitem{MyersLiskov1997}
+A.~C.~Myers and B.~Liskov.
+\newblock A decentralized model for information flow control.
+\newblock In \emph{Proceedings of the 16th ACM Symposium on Operating Systems Principles}, pages 129--142, 1997.
+\newblock \texttt{doi:10.1145/268998.266669}.
+
+\bibitem{SabelfeldMyers2003}
+A.~Sabelfeld and A.~C.~Myers.
+\newblock Language-based information-flow security.
+\newblock \emph{IEEE Journal on Selected Areas in Communications}, 21(1):5--19, 2003.
+\newblock \texttt{doi:10.1109/JSAC.2002.806121}.
+
+\bibitem{SabelfeldSands2009}
+A.~Sabelfeld and D.~Sands.
+\newblock Declassification: Dimensions and principles.
+\newblock \emph{Journal of Computer Security}, 17(5):517--548, 2009.
+\newblock \texttt{doi:10.3233/JCS-2009-0352}.
+
+\bibitem{Green2007}
+T.~J.~Green, G.~Karvounarakis, and V.~Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the Twenty-Sixth ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, pages 31--40, 2007.
+\newblock \texttt{doi:10.1145/1265530.1265535}.
+
+\bibitem{Cheney2009}
+J.~Cheney, L.~Chiticariu, and W.-C.~Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1(4):379--474, 2009.
+\newblock \texttt{doi:10.1561/1900000006}.
+
+\bibitem{ZheltonZdancewic2007}
+L.~Zheng and A.~C.~Myers.
+\newblock Dynamic security labels and static information flow control.
+\newblock \emph{International Journal of Information Security}, 6(2--3):67--84, 2007.
+\newblock \texttt{doi:10.1007/s10207-007-0019-9}.
+
+\bibitem{RyzhykHeiserCock2017}
+L.~Ryzhyk, G.~Heiser, and N.~Cock.
+\newblock Dingo: Taming device drivers.
+\newblock In \emph{Proceedings of the 4th ACM European Conference on Computer Systems}, pages 275--288, 2009.
+
+\bibitem{MillerSheltonStiegler2008}
+M.~S.~Miller, K.-P.~Yee, and J.~Shapiro.
+\newblock Capability myths demolished.
+\newblock Technical Report SRL2003-02, Johns Hopkins University Systems Research Laboratory, 2003.
+
+\bibitem{LaurieLangleyKasper2013}
+B.~Laurie, A.~Langley, and E.~Kasper.
+\newblock Certificate Transparency.
+\newblock RFC 6962, Internet Engineering Task Force, 2013.
+\newblock \texttt{doi:10.17487/RFC6962}.
+
+\bibitem{SporknyW3CVC2022}
+M.~Sporny, D.~Longley, and D.~Chadwick.
+\newblock Verifiable Credentials Data Model v1.1.
+\newblock W3C Recommendation, World Wide Web Consortium, 2022.
+
+\bibitem{Lewis2020RAG}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, V.~Karpukhin, N.~Goyal, H.~K\"uttler, M.~Lewis, W.~Yih, T.~Rockt\"aschel, S.~Riedel, and D.~Kiela.
+\newblock Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33, 2020.
+
+\bibitem{Packer2023MemGPT}
+C.~Packer, S.~Wooders, K.~Lin, V.~Fang, S.~G.~Patil, I.~Stoica, and J.~E.~Gonzalez.
+\newblock MemGPT: Towards LLMs as Operating Systems.
+\newblock arXiv preprint arXiv:2310.08560, 2023.
+
+\bibitem{Park2023GenerativeAgents}
+J.~S.~Park, J.~C.~O'Brien, C.~J.~Cai, M.~R.~Morris, P.~Liang, and M.~S.~Bernstein.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock \emph{Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology}, 2023.
+
+\bibitem{JohnsonRaye1981}
+M.~K.~Johnson and C.~L.~Raye.
+\newblock Reality monitoring.
+\newblock \emph{Psychological Review}, 88(1):67--85, 1981.
+\newblock \texttt{doi:10.1037/0033-295X.88.1.67}.
+
+\bibitem{JohnsonHashtroudiLindsay1993}
+M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.
+\newblock Source monitoring.
+\newblock \emph{Psychological Bulletin}, 114(1):3--28, 1993.
+\newblock \texttt{doi:10.1037/0033-2909.114.1.3}.
+
+\bibitem{KoenigHarris2005}
+M.~A.~Koenig and P.~L.~Harris.
+\newblock Preschoolers mistrust ignorant and inaccurate speakers.
+\newblock \emph{Child Development}, 76(6):1261--1277, 2005.
+\newblock \texttt{doi:10.1111/j.1467-8624.2005.00849.x}.
+
+\bibitem{Loftus2005Misinformation}
+E.~F.~Loftus.
+\newblock Planting misinformation in the human mind: A 30-year investigation of the malleability of memory.
+\newblock \emph{Learning \& Memory}, 12(4):361--366, 2005.
+\newblock \texttt{doi:10.1101/lm.94705}.
+
+\bibitem{SchacterAddis2007}
+D.~L.~Schacter and D.~R.~Addis.
+\newblock The cognitive neuroscience of constructive memory: remembering the past and imagining the future.
+\newblock \emph{Philosophical Transactions of the Royal Society B: Biological Sciences}, 362(1481):773--786, 2007.
+\newblock \texttt{doi:10.1098/rstb.2007.2087}.
+
+\end{thebibliography}
+
+\end{document}

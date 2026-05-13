@@ -1,0 +1,24 @@
+{
+  "commands": [
+    "python benchmarks/context_dependent_valuation.py --output-dir results\\architecture",
+    "python benchmarks/context_dependent_valuation_properties.py --output-dir results\\architecture"
+  ],
+  "files": {
+    "results\\architecture\\context_dependent_valuation_jitter_sweep_summary.json": {
+      "bytes": 42131,
+      "sha256": "4e242cea012a3af4512ee31358bf4f8847c6c701e7137157bd9fc33da64d24b4"
+    },
+    "results\\architecture\\context_dependent_valuation_multiseed_summary.json": {
+      "bytes": 19745,
+      "sha256": "ddfec98ae538c16b8cb1979084806b34e7f41fbb5b7114b5f364a252b86f3af3"
+    },
+    "results\\architecture\\context_dependent_valuation_properties_summary.json": {
+      "bytes": 1772,
+      "sha256": "a47cbfe9a8de045173942118e6a54ad128edbbe18e036b04410341a21ec4bf24"
+    },
+    "results\\architecture\\context_dependent_valuation_summary.json": {
+      "bytes": 92380,
+      "sha256": "834e01f7e50d449f6d50429544a76e70db59c0abd30dc8e042d85dab8d56fc31"
+    }
+  }
+}

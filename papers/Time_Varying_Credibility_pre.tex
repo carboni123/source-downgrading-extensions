@@ -1,0 +1,1091 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{multirow}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage{placeins}
+\usepackage[hidelinks,
+  pdftitle={Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory},
+  pdfauthor={Diego Falkowski Carboni},
+  pdfsubject={Belief revision, provenance, credibility, source downgrading},
+  pdfkeywords={time-varying credibility, source downgrading, belief revision, provenance, audit replay}
+]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{theorem}{Theorem}
+\newtheorem{proposition}{Proposition}
+\newtheorem{lemma}{Lemma}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{prediction}{Prediction}
+\newtheorem{invariant}{Invariant}
+\newtheorem{specinvariant}{Specification Invariant}
+\newtheorem{threat}{Threat Model}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Cred}{\mathsf{Cred}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\CredProv}{\mathsf{CredProv}}
+\newcommand{\Inscribe}{\mathsf{Inscribe}}
+\newcommand{\Update}{\mathsf{Update}}
+\newcommand{\Records}{\mathcal{R}}
+\newcommand{\Contrib}{\mathcal{C}}
+\newcommand{\Events}{\mathcal{E}}
+\newcommand{\Log}{\mathcal{L}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\clip}{\operatorname{clip}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\op}{\ensuremath{\mathrm{op}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+
+\title{Time-Varying Credibility:\\
+A Belief-Revision Layer for Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Source downgrading establishes a writeback invariant for derived records: their source label cannot be promoted above any contributor or above the operation ceiling. The rule fixes how the record was produced, but it deliberately leaves open how the system's belief in the record's content may move over time. Folding belief revision into the source label collapses two distinct quantities and re-introduces the laundering failure source downgrading was designed to prevent.
+
+This paper introduces \emph{time-varying credibility}, a belief-revision layer that lives alongside the source-class layer of the source-downgrading rule \cite{Carboni2026SourceDowngrading}. Each record carries a source class $\Source(r)$ fixed at inscription by the source-downgrading meet, and a credibility scalar $\chi_t(r) \in [0,1]$ that evolves through evidence-paired update events. Source class is monotone under derivation and credibility revision; credibility is revisable but its updates are subject to derivation-provenance closure independence, attestation verification, temporal evidence witnesses, a policy-registered kernel, and an anchored append-only audit log. Routing is modeled as an explicit source-guarded route object: credibility may further restrict a source-restricted route, but it cannot discharge or replace that route's source requirement.
+
+\noindent\textbf{Specification guarantee.} Under the specified record schema, admissibility rules, immutable policy registry, route-object grammar, and audit-replay contract, any record that passes audit replay satisfies three specification invariants: inscription-time source and provenance are unchanged; current credibility equals the deterministic replay fold of the committed credibility log; and every accepted evidence event is derivation-provenance independent of the receiving record. These are contract entailments, not preservation theorems over arbitrary adversarial transition systems.
+
+\noindent\textbf{Executable conformance result.} The accompanying fixture exercises six case families and nine policies: the proposed credibility-layered rule, seven negative controls, and an attestation-only control. On the deterministic fixture, the proposed rule has zero accepted-record violations across source, provenance, evidence-witness, attestation, registry, replay, and routing checks while every control hits its predicted failure metric. A 500-trial randomized update-DAG harness exercises 6{,}000 candidate updates and reports zero false rejections, zero false admissions, and zero accepted-record audit violations. A seeded mutation pass detects all eleven guard-removal mutants. The evaluation is a conformance artifact, not deployment-scale calibration or adversarial-content benchmarking. The central claim is:
+\[
+\boxed{\text{credibility may revise belief over time, but it must not rewrite how the record was produced.}}
+\]
+\end{abstract}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, belief revision, credibility, provenance, audit replay, append-only log, agent memory, information-flow control, calibration.
+
+\section{Introduction}
+\label{sec:intro}
+
+Recursive memory systems write records from records and revise belief about those records over time. The source-downgrading rule \cite{Carboni2026SourceDowngrading} establishes the writeback invariant: derived records cannot exceed the source integrity of their weakest support, and derivation imposes $\infer$ as the upper source class. The rule preserves a single property: the production lineage of a record cannot be rewritten by the act of using it. Source downgrading itself names the boundary this paper picks up: source is monotone under derivation; credibility is revisable under evidence; the two must remain separate fields \cite[\S~Discussion]{Carboni2026SourceDowngrading}.
+
+The remaining gap is the formal layer that makes credibility revisable while keeping source still. Production memory systems do not merely accumulate evidence at inscription. They receive later arrivals --- new external observations, new tool outputs, contradicting reactivations --- that bear on whether the content of an earlier record is currently believable. Two failure modes appear when belief revision is folded into the same field that records production lineage:
+\begin{enumerate}
+\item \emph{Confirmation-driven promotion.} An inferred record receives multiple later external confirmations and is silently relabeled as if it had been externally observed. The record's content may indeed be well-supported, but its production channel was inference, not observation. Routing that consults source class to decide whether the record may be inscribed back into a write-restricted store treats the relabeled record as eligible for a path it did not earn.
+\item \emph{Discredit-driven suppression.} An externally observed record is contradicted by later external evidence. The conservative response is to lower how strongly the system believes the content. The dangerous response is to rewrite the source class to something below $\ext$, because that destroys the lineage information needed to audit what was observed, when, and by whom. Subsequent retrieval cannot distinguish a discredited observation from an internally generated guess.
+\end{enumerate}
+The source paper already names this distinction at the level of intent: source is monotone, credibility is revisable, confidence is estimated and calibrated \cite[\S~Discussion]{Carboni2026SourceDowngrading}. What is missing is the operational layer that lets credibility move while source-integrity stays still, and a verification regime that makes the failure modes above observable rather than masked by a single number.
+
+This paper introduces \emph{time-varying credibility}. Each record carries two fields beyond its content: a source class $\Source(r)$, fixed at inscription by the source-downgrading meet, and a credibility scalar $\chi_t(r) \in [0,1]$ that evolves over time. Credibility is updated by \emph{credibility update events}, each of which pairs the receiving record with an evidence record drawn from outside the receiving record's transitive provenance closure. Updates are written to an append-only log; the current credibility is the deterministic fold of that log under a policy-pinned credibility kernel. Routing may consult both fields, but the routing contract forbids using $\chi_t$ in place of $\Source$.
+
+\paragraph{Worked example.}
+Consider a discredited external observation $E$ and a confirmed inference $I$. Under the source-downgrading layer, $E$ remains in class $\ext$ and $I$ remains in class $\infer$ forever. Under the proposed credibility layer:
+\[
+\Source(E) = \ext,\quad \chi_0(E) = 0.90,\quad \chi_t(E) \xrightarrow{\text{contradiction}} 0.30,
+\]
+\[
+\Source(I) = \infer,\quad \chi_0(I) = 0.50,\quad \chi_t(I) \xrightarrow{\text{confirmation}} 0.85.
+\]
+The system now believes the inferred record more strongly than the discredited external observation while still routing $E$ as an observation and $I$ as a derivation. A routing policy that requires source class $\succeq \tool$ to write into a forensic store still admits $E$ (and its log of credibility moves) and still excludes $I$ regardless of $\chi_t(I)$. This is the engineering content of the boxed claim in the abstract: credibility may revise belief, but production lineage is fixed.
+
+\paragraph{Design intuition.}
+The engineering separation between a fixed production-lineage field and a revisable belief field is the same separation that makes source attribution useful in source-monitoring accounts of human memory \cite{JohnsonHashtroudiLindsay1993}: belief about a stored episode can change without rewriting how the episode was acquired. The analogy is intuition only; the technical contribution does not depend on it.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A formal model that separates time-varying credibility $\chi_t(r)$ from source class $\Source(r)$, with explicit inscription, update, and query operations (\S\ref{sec:model}--\S\ref{sec:update}).
+\item Three specification invariants --- source monotonicity, derivation-provenance closure independence, and replay soundness --- shown as direct consequences of the admissibility, audit-replay, routing, anchoring, attestation, and registry contracts (\S\ref{sec:audit}--\S\ref{sec:properties}).
+\item Four laundering threat models --- source promotion under confirmation, credibility-as-source substitution, derivation-provenance self-confirmation through ancestors, descendants, or shared ancestors, and retroactive log mutation --- each made individually observable by a distinct audit check (\S\ref{sec:threats}).
+\item An audit-replay condition that recomputes $\chi_t(r)$ from $\Log(r)$ under the policy-pinned credibility kernel and rejects records whose stored credibility, source class, or evidence-source attestation does not match the replay (\S\ref{sec:audit}).
+\item An executable conformance fixture, nine candidate policies, Definition~\ref{def:audit}-level accepted-record pass criteria, randomized update-DAG runs, and seeded mutation probes validated in \S\ref{sec:evaluation}.
+\end{enumerate}
+
+\paragraph{Evidence anchor.}
+The need for separating provenance from belief in agent memory follows directly from the source-downgrading discussion of source, credibility, and confidence \cite{Carboni2026SourceDowngrading}. The need for explicit, attested update logs follows information-flow-control and database-provenance practice \cite{Denning1976,MyersLiskov1997,SabelfeldMyers2003,Green2007,Cheney2009}. The novel artifact claim in this manuscript is methodological: a credibility layer with closure independence, attested update events, append-only logs, and three observable invariants is a sufficient interface for the laundering threats modeled in \S\ref{sec:threats}, under the admissibility, audit, and routing-policy contracts specified in \S\ref{sec:update}--\S\ref{sec:audit}. Sufficiency is asserted relative to those contracts; content-correlated adversarial evidence that satisfies every admissibility check is acknowledged as a separate concern in \S\ref{sec:future}.
+
+\paragraph{Evidence status.}
+This is a formal/conformance manuscript. The formal claims in \S\ref{sec:properties} stand on the definitions and inscription rules of \S\ref{sec:model}--\S\ref{sec:update}; the implementation claims are validated by the executable artifacts and generated JSON summaries listed in \S\ref{sec:artifact-availability}. The evidence is not deployment-scale calibration, adversarial source-classifier robustness, or live-agent benchmark performance.
+
+\paragraph{Artifact availability.}
+\label{sec:artifact-availability}
+The executable harness and generated result summaries are:
+\begin{itemize}
+\item \path{src/fgm/extensions/time_varying_credibility.py}
+\item \path{tests/extensions/test_time_varying_credibility.py}
+\item \path{tests/extensions/test_time_varying_credibility_properties.py}
+\item \path{tests/extensions/test_time_varying_credibility_mutation.py}
+\item \path{benchmarks/time_varying_credibility.py}
+\item \path{benchmarks/time_varying_credibility_properties.py}
+\item \path{benchmarks/time_varying_credibility_mutation.py}
+\item \path{benchmarks/time_varying_credibility_all.py}
+\item \path{results/architecture/time_varying_credibility_summary.json}
+\item \path{results/architecture/time_varying_credibility_multiseed_summary.json}
+\item \path{results/architecture/time_varying_credibility_properties_summary.json}
+\item \path{results/architecture/time_varying_credibility_mutation_summary.json}
+\item \path{results/architecture/time_varying_credibility_artifact_manifest.json}
+\item \path{docs/TIME_VARYING_CREDIBILITY_DELTA.md}
+\end{itemize}
+
+\section{Related Work}
+\label{sec:related-work}
+
+\subsection{Belief revision, truth maintenance, and nonmonotonic reasoning}
+
+AGM belief revision studies rational change of belief sets under new information, with partial-meet contraction and revision functions providing the canonical reference point \cite{AlchourronGardenforsMakinson1985}. Darwiche and Pearl's iterated-revision account strengthens AGM for sequences of observations by making revision depend on epistemic state, not only on the current belief set \cite{DarwichePearl1997}. This paper uses the term belief revision in the engineering sense of revising a record-level credibility side channel over time. It does not propose AGM postulates for memory content; its contribution is an inscription and audit contract that prevents such revisions from rewriting source integrity.
+
+Truth-maintenance systems record reasons for beliefs so that a reasoner can revise conclusions when assumptions are contradicted \cite{Doyle1979TMS}. The proposed credibility log is narrower: it records evidence-paired scalar moves for one stored record, not a general dependency network for all conclusions in a problem solver. The overlap is the audit use of reasons. A credibility event is useful only because replay can ask which evidence record justified the move and whether that evidence was independent, attested, direction-consistent, and registered.
+
+Default logic and nonmonotonic reasoning allow conclusions to be withdrawn when defaults are defeated \cite{Reiter1980Default}. Time-varying credibility similarly permits downstream belief to move, but it deliberately keeps the production-lineage label monotone. Thus the nonmonotonic object is $\chi_t(r)$, not $\Source(r)$: a record can become less believable without ceasing to be an external observation, and an inference can become highly credible without becoming externally observed.
+
+\subsection{Provenance and confidence propagation}
+
+Database provenance work provides algebraic and explanatory machinery for tracking how derived data depends on inputs. Provenance semirings show how annotations can be propagated through positive queries \cite{Green2007}, and survey work on why/how/where provenance explicitly connects provenance to confidence computation and annotation propagation \cite{Cheney2009}. The source-downgrading rule fixes the integrity label under derivation; this paper adds a revisable credibility channel whose log remains bound to that provenance structure. In that sense it is complementary to confidence propagation: confidence may move as an annotation, but the support relation that bounds source integrity remains auditable.
+
+\section{Background and Scope}
+\label{sec:background}
+
+\subsection{Source integrity, belief, and probability of truth}
+\label{sec:source-vs-belief}
+
+The word \emph{trust} is restricted in this manuscript to source-integrity trust. It describes the production channel by which a record entered memory and the writeback operation by which it was derived. It is not a probability that the content is true. An external observation can be false; a simulation can later match reality; an inference can be independently confirmed. Those are credibility and belief-revision questions, and they are precisely what the $\chi_t(r)$ field formalized below is for. Source integrity, by contrast, records the origin and derivation status that downstream routing must not silently elevate.
+
+This distinction follows the source-downgrading paper's separation between source labels, provenance, and downstream belief \cite{Carboni2026SourceDowngrading}. It also keeps the credibility layer separate from probability-calibration work \cite{Dawid1982,NiculescuMizilCaruana2005,Guo2017Calibration}: $\chi_t(r)$ is a belief score under a policy, not a calibrated posterior probability of truth. Calibration of credibility is a downstream concern (\S\ref{sec:future}).
+
+This section is the load-bearing definitional split that subsequent papers in the series may cite rather than re-establish.
+
+\subsection{Three quantities, not one}
+
+Following the separation just established, this manuscript treats three distinct quantities as separate fields with separate update rules:
+\begin{itemize}
+\item $\Source(r)$: how the record was produced. Monotone under derivation. Set at inscription by the source-downgrading meet \cite{Carboni2026SourceDowngrading}, never rewritten. Belongs to a fixed source class lattice $\{\ext,\tool,\react,\infer,\simsrc,\fab,\op\}$.
+\item $\chi_t(r)$: current credibility, an estimate of how strongly the system believes the record's content at time $t$. Revisable by evidence-paired update events. Lives in $[0,1]$. This paper's subject.
+\item $\mathrm{Conf}_t(r)$: confidence, the system's self-rated certainty about its own labeling or its own credibility estimate. Out of scope for this paper but compatible with the model: the only operational requirement is that confidence updates pass through the same append-only log discipline as credibility updates.
+\end{itemize}
+The three-way split is named in the source-downgrading paper's discussion section \cite{Carboni2026SourceDowngrading}; this paper formalizes the middle term.
+
+\subsection{What time-varying credibility is not}
+
+\begin{enumerate}
+\item It is not a hallucination detector. Credibility kernels are policy artefacts; they do not adjudicate truth.
+\item It is not a probability of correctness. $\chi_t(r) \in [0,1]$ is a bounded summary of arrived evidence, not a calibrated probability. Pairing the credibility layer with a calibration mechanism (e.g.\ Platt or isotonic scaling \cite{NiculescuMizilCaruana2005,Guo2017Calibration}) is a separate concern.
+\item It is not a replacement for source class. The routing contract in \S\ref{sec:audit} forbids using $\chi_t$ in any decision that requires a source-class predicate.
+\item It is not a retrieval policy. Whether a record participates in retrieval is a downstream decision that consumes $(\Source, \chi_t)$ but does not write back into them.
+\item It is not unbounded mutability. Each update is paired with an evidence record from outside the receiving record's closure, is attested by a policy-registered evidence channel, is bounded by a per-update drift cap, and is logged in an append-only structure.
+\end{enumerate}
+
+\subsection{Claims and non-claims}
+\label{sec:claims}
+
+\paragraph{Claims.}
+\begin{enumerate}[label=C\arabic*.]
+\item Source class and provenance are immutable record fields under the specified update operation.
+\item Accepted credibility updates are derivation-provenance independent, attested, drift-bounded, and replayable under a registered kernel.
+\item Source-restricted routing requires an explicit source guard; credibility can only further restrict such routing.
+\item The executable harness conforms to these contracts on the deterministic, randomized, and mutation fixtures reported in \S\ref{sec:evaluation}.
+\end{enumerate}
+
+\paragraph{Non-claims.}
+\begin{enumerate}[label=N\arabic*.]
+\item $\chi_t(r)$ is not a calibrated probability of truth.
+\item The system does not detect hallucination or adversarial content correlation.
+\item The v1 closure rule does not block credibility-log dependency cycles.
+\item The propositions are not preservation theorems over arbitrary adversarial transition systems.
+\item The evaluation is not a deployment-scale benchmark.
+\end{enumerate}
+The closure-independence claim is limited to derivation provenance; credibility-log dependency cycles between records with disjoint derivation provenance are explicitly outside the v1 guarantee.
+
+\subsection{Self-contained restatement of the source lattice}
+\label{sec:lattice-restate}
+
+This paper consumes, but does not redefine, the source lattice and inscription rule of source downgrading \cite{Carboni2026SourceDowngrading}. To make this manuscript independently verifiable, the inherited structure is restated compactly here.
+
+\paragraph{Source classes.} The content-source set used throughout this paper is
+\begin{equation}
+\Sigma \;=\; \{\fab,\;\simsrc,\;\infer,\;\react,\;\tool,\;\ext,\;\op\}.
+\end{equation}
+The first six are content-source classes; $\op$ is a separate operation-memory class that is not eligible to participate in content-derivation meets and is included only for completeness. The class names abbreviate: \emph{fabrication}, \emph{simulation}, \emph{inference}, \emph{reactivation}, \emph{tool output}, \emph{external observation}.
+
+\paragraph{Trust ordering.} The default deployment-policy order on the content-source classes is the total order
+\begin{equation}
+\fab \;\prec\; \simsrc \;\prec\; \infer \;\prec\; \react \;\prec\; \tool \;\prec\; \ext.
+\end{equation}
+Classes higher in the order have higher source integrity. The relation $\prec$ is the strict order; $\preceq$ allows equality; $a \succeq b$ is the dual. The order is a policy choice (a deployment with signed reactivations and unaudited tools may swap an adjacent pair) but for any inscription the order in force at that inscription time is fixed.
+
+\paragraph{Meet.} For a non-empty multiset $A \subseteq \Sigma\setminus\{\op\}$, the integrity meet is the unique least-integrity class:
+\begin{equation}
+\meet(A) \;=\; \min_\prec A \;=\; \text{the class } a\in A \text{ such that } a \preceq a' \text{ for all } a'\in A.
+\end{equation}
+The binary meet is the two-element case: $a\sqcap b \;\triangleq\; \meet(\{a,b\}) = \min_\prec\{a,b\}$. The two notations are used interchangeably below; $\meet(\cdot)$ takes a (multi)set and $\sqcap$ is its infix binary form. Because $\prec$ is total over content-source classes, both are well-defined whenever the argument is non-empty.
+
+\paragraph{Operation ceiling.} Every derivation operation $o$ has a class ceiling $\beta(o) \in \Sigma\setminus\{\op\}$. The default ceilings are $\beta(\derop)=\infer$ for ordinary derivation, $\beta(\text{simulation})=\simsrc$, and $\beta(\text{fabrication})=\fab$. The ceiling expresses that the act of derivation itself cannot inscribe a record at a class higher than $\beta(o)$, regardless of contributor classes. The corresponding credibility-side ceiling $\beta_\chi(o)\in[0,1]$ is this paper's only addition and lives on $\chi$, not on the source class.
+
+\paragraph{Inscription source rule.} For a derived record $r$ with non-empty contributor set $\Contrib(r) = \{c_1,\ldots,c_n\}$ and derivation operation $o$,
+\begin{equation}
+\Source(r) \;=\; \meet\bigl(\Source(c_1),\ldots,\Source(c_n),\;\beta(o)\bigr).
+\label{eq:source-inscribe}
+\end{equation}
+Equivalently, $\Source(r) = \min_\prec\bigl\{\Source(c_1),\ldots,\Source(c_n),\beta(o)\bigr\}$. The rule guarantees $\Source(r) \preceq \Source(c_i)$ for every $i$ and $\Source(r) \preceq \beta(o)$.
+
+\paragraph{Provenance closure.} Provenance is the transitive set of derivation ancestors:
+\begin{equation}
+\Prov(r) \;=\; \bigcup_{c_i \in \Contrib(r)}\bigl(\Prov(c_i)\cup\{\mathrm{id}(c_i)\}\bigr).
+\label{eq:prov}
+\end{equation}
+For a primary inscription with $\Contrib(r)=\emptyset$, $\Prov(r)=\emptyset$. Provenance is monotone under derivation: any descendant $d$ of $r$ has $\{\mathrm{id}(r)\}\cup\Prov(r) \subseteq \Prov(d)$.
+
+\paragraph{What the present paper adds.} The credibility layer (\S\ref{sec:model}) introduces a second inscription assignment $\chi_0(r)\in[0,1]$ with its own contributor-cap, an update operation that revises $\chi_t(r)$ over time, an append-only credibility log $\Log(r)$, and an audit-replay regime. The source-class meet \eqref{eq:source-inscribe} and the provenance closure \eqref{eq:prov} are inputs to the credibility layer; they are neither re-derived nor modified by it.
+
+\section{The Time-Varying Credibility Model}
+\label{sec:model}
+
+\subsection{Records and logs}
+
+\begin{definition}[Record]
+\label{def:record}
+A record $r \in \Records$ is a tuple
+\[
+r = \bigl(\,\mathrm{id}(r),\;\Source(r),\;\Prov(r),\;\chi_0(r),\;\chi_t(r),\;\Contrib(r),\;o(r),\;t_0(r),\;\Log(r)\,\bigr),
+\]
+where $\mathrm{id}(r)$ is the record identifier; $\Source(r)$ and $\Prov(r)$ are set by the source-downgrading inscription rule \eqref{eq:source-inscribe}--\eqref{eq:prov}; $\chi_0(r) \in [0,1]$ is the initial credibility set at inscription; $\chi_t(r) \in [0,1]$ is the materialized current credibility, equal to $\Phi(\Log(r),0,t)$ (Definition~\ref{def:current}) and re-verified on every read by audit replay; $\Contrib(r) \subseteq \Records$ is the (possibly empty) contributor set; $o(r)$ is the operation that produced $r$; $t_0(r)$ is the inscription time; and $\Log(r)$ is the append-only credibility update log defined below. $\Source(r)$, $\Prov(r)$, $\chi_0(r)$, $\Contrib(r)$, $o(r)$, and $t_0(r)$ are immutable after inscription; $\chi_t(r)$ and $\Log(r)$ are the only mutable fields.
+\end{definition}
+
+\begin{definition}[Policy rule]
+\label{def:policy-rule}
+A credibility policy rule is a structured object
+\[
+\mathrm{rule} \;=\; \bigl(\,\mathrm{id}_{\mathrm{rule}},\; \mathrm{dir},\; \Sigma^{\mathrm{ev}},\; K_{\mathrm{rule}},\; \kappa^{\mathrm{att}},\; V_{\mathrm{att}},\; \Delta_{\max}^{\mathrm{rule}}\,\bigr),
+\]
+where $\mathrm{id}_{\mathrm{rule}}$ is the rule identifier and the hash of its content in the immutable policy registry; $\mathrm{dir}\in\{+1,-1\}$ is the direction of update (raising or lowering credibility); $\Sigma^{\mathrm{ev}}\subseteq\Sigma\setminus\{\op\}$ is the set of evidence source classes admissible for this direction (e.g.\ $\{\ext,\tool\}$ for raising, $\{\ext\}$ for discrediting); $K_{\mathrm{rule}}$ is the credibility kernel function consumed at every event of this rule; $\kappa^{\mathrm{att}}$ identifies the evidence-attestation channel registered for this rule; $V_{\mathrm{att}}$ is the verification relation for that channel; and $\Delta_{\max}^{\mathrm{rule}}\in[0,1]$ is the per-event drift cap. The policy registry is an immutable content-addressable store: $\mathrm{id}_{\mathrm{rule}}$ uniquely determines the rule's other fields.
+\end{definition}
+
+\begin{definition}[Evidence temporal witness]
+\label{def:evidence-witness}
+Each credibility update event $\varepsilon$ carries an evidence temporal witness
+\[
+W_e(\varepsilon) = \bigl(\,\mathrm{id}(e),\;\Source(e),\;\Prov(e),\;\chi_e^{-},\;h_e^{-},\;\rho_e^{-}\,\bigr),
+\]
+where $\chi_e^{-}$ is the credibility of evidence record $e$ immediately before $\varepsilon.t$, $h_e^{-}$ is the committed log head of $\Log(e)$ at $\varepsilon.t-$, and $\rho_e^{-}$ is the policy-registry root used to resolve $e$'s state at $\varepsilon.t-$. The witness is included in $\mathrm{payload}(\varepsilon)$ and therefore in the event commitment hash. This manuscript uses the snapshot-witness route: replay verifies the committed evidence-log head and witness fields directly rather than requiring recursive global replay of every evidence record on every read.
+\end{definition}
+
+\begin{definition}[Credibility update event]
+\label{def:event}
+A credibility update event is a tuple
+\[
+\varepsilon = \bigl(\,t,\; e,\; W_e,\; \chi^{-},\; \chi^{+},\; \Delta,\; \kappa^{\mathrm{ev}},\; \alpha^{\mathrm{ev}},\; \mathrm{rule}\,\bigr),
+\]
+where $t$ is the event timestamp, $e \in \Records$ is the evidence record, $W_e$ is the temporal witness of Definition~\ref{def:evidence-witness}, $\chi^{-}$ is the prior credibility of the receiving record, $\chi^{+}$ is the posterior credibility, $\Delta\in[-1,1]$ is the impact parameter consumed by the kernel, $\kappa^{\mathrm{ev}}$ identifies the evidence-attestation channel, $\alpha^{\mathrm{ev}}$ is the attestation token (signature, certificate, channel token, or registry proof), and $\mathrm{rule}$ is the structured policy rule (Definition~\ref{def:policy-rule}) under which the event was admitted, identified by its content-addressable $\mathrm{id}_{\mathrm{rule}}$.
+\end{definition}
+
+\paragraph{Assumption A1 (Anchored log head).}
+\label{assumption:anchored-log}
+For each committed event sequence $\Log(r)$, at least one log head or registry root covering the sequence is anchored in a tamper-evident medium: an immutable policy registry, signed transparency log, external timestamping service, or equivalent trusted append-only store. The content-hash chain detects mutation only relative to such an anchor; without A1, an adversary who rewrites the entire log and recomputes every hash is outside the replay-soundness claim.
+
+\begin{definition}[Credibility log with commitment chain]
+\label{def:log}
+The credibility log of a record $r$ is an append-only sequence
+\[
+\Log(r) = \bigl(\,\varepsilon_1, \varepsilon_2, \ldots, \varepsilon_m\,\bigr)
+\]
+of credibility update events with strictly increasing timestamps. Each event $\varepsilon_k$ carries a commitment field $\varepsilon_k.h$ defined by
+\begin{equation}
+\varepsilon_k.h \;=\; H\!\bigl(\,\mathrm{payload}(\varepsilon_k),\; \varepsilon_{k-1}.h,\; \rho_k\,\bigr),
+\label{eq:hash-chain}
+\end{equation}
+where $H$ is a collision-resistant hash, $\mathrm{payload}(\varepsilon_k)$ is the tuple of all other event fields (Definition~\ref{def:event}), $\varepsilon_{k-1}.h$ is the predecessor commitment (or a fixed initial value $h_0$ derived from $\mathrm{id}(r)$ and $\chi_0(r)$ when $k=1$), and $\rho_k$ is the policy-registry root active at $\varepsilon_k.t$. Append-only means, relative to Assumption~A1, no committed event can be mutated, reordered, deleted, or prefix-rewritten without causing a mismatch against the anchored chain head or registry root. Audit replay (Definition~\ref{def:audit}, check group~3) recomputes the chain and rejects $r$ if any $\varepsilon_k.h$ disagrees with $H(\mathrm{payload}(\varepsilon_k),\varepsilon_{k-1}.h,\rho_k)$ or if any $\rho_k$ does not resolve in the registry to a snapshot whose contents include $\varepsilon_k.\mathrm{rule}$. Registry-anchored commitments and external signed-anchor variants are special cases of \eqref{eq:hash-chain} with $\rho_k$ replaced by an external attestation token.
+\end{definition}
+
+\begin{definition}[Replay fold $\Phi$]
+\label{def:current}
+For a record $r$ with log $\Log(r)=(\varepsilon_1,\ldots,\varepsilon_m)$ and policy registry $\mathcal{P}$, the replay fold at time $t\ge t_0(r)$ is computed recursively:
+\begin{align}
+\Phi(\Log(r),0,t_0(r)) &\;=\; \chi_0(r), \\
+\Phi(\Log(r),0,\varepsilon_k.t) &\;=\; K_{\varepsilon_k.\mathrm{rule}}\!\bigl(\Phi(\Log(r),0,\varepsilon_k.t-),\,W_e(\varepsilon_k).\chi_e^{-},\,W_e(\varepsilon_k).\Source(e),\,\varepsilon_k.\Delta\bigr), \\
+\Phi(\Log(r),0,t) &\;=\; \Phi(\Log(r),0,\varepsilon_k.t) \quad \text{for } \varepsilon_k.t \le t < \varepsilon_{k+1}.t,
+\end{align}
+where $K_{\varepsilon_k.\mathrm{rule}}$ is the kernel resolved from $\mathcal{P}$ via $\varepsilon_k.\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$. The materialized current credibility $\chi_t(r)$ stored in the record (Definition~\ref{def:record}) is the cached current-snapshot value (the inscription-time witness is the immutable initial value $\chi_0(r)$); the replay fold $\Phi(\Log(r),0,t)$ is the definitionally-authoritative value. Audit replay rejects $r$ whenever the stored $\chi_t(r)$ disagrees with $\Phi(\Log(r),0,t)$ or whenever any per-event stored $\varepsilon_k.\chi^{+}$ disagrees with the recomputed kernel output at that step (Definition~\ref{def:audit}, check group~4).
+\end{definition}
+
+\subsection{Source remains monotone}
+
+\begin{property}[Source monotonicity]
+\label{prop:source-monotone}
+For every record $r$ and every time $t \ge t_0(r)$,
+\[
+\Source_t(r) \;=\; \Source_{t_0}(r).
+\]
+\end{property}
+
+The property is structural: the field schema of Definition~\ref{def:record} stores $\Source(r)$ without a write path, and the update operation of \S\ref{sec:update} mutates only $\Log(r)$ and the derived $\chi_t(r)$. The audit-replay check in \S\ref{sec:audit} re-verifies it on every read.
+
+\section{Inscription and Update Rules}
+\label{sec:update}
+
+\subsection{Inscription rules (initial credibility)}
+
+\begin{definition}[Primary inscription]
+\label{def:primary-inscribe}
+A primary inscription from channel $\gamma$ produces a record $r$ with:
+\begin{align}
+\Source(r)  &\;=\; \sigma_\gamma, \\
+\Prov(r)    &\;=\; \emptyset, \\
+\Contrib(r) &\;=\; \emptyset, \\
+\chi_0(r)   &\;\le\; \beta_\chi(\gamma), \\
+\Log(r)     &\;=\; (\,),
+\end{align}
+where $\sigma_\gamma\in\Sigma\setminus\{\op\}$ is the source class authorized for channel $\gamma$ and $\beta_\chi(\gamma)$ is the channel's inscription credibility ceiling.
+\end{definition}
+
+\begin{definition}[Derived inscription]
+\label{def:inscribe}
+A derived inscription from non-empty contributor set $\Contrib(r)=\{c_1,\ldots,c_n\}$ and operation $o$ computes:
+\begin{align}
+\Source(r)  &\;=\; \meet\bigl(\Source(c_1),\ldots,\Source(c_n),\beta(o)\bigr), \\
+\chi_0(r)   &\;\le\; \min\bigl(\chi_{t_0}(c_1),\ldots,\chi_{t_0}(c_n),\beta_\chi(o)\bigr), \\
+\Prov(r)    &\;=\; \bigcup_i\bigl(\Prov(c_i)\cup\{\mathrm{id}(c_i)\}\bigr), \\
+\Log(r)     &\;=\; (\,).
+\end{align}
+The source-class meet and the provenance closure are exactly those of source downgrading \cite{Carboni2026SourceDowngrading}; the credibility cap is this paper's only addition at derived inscription.
+\end{definition}
+
+The credibility ceiling $\beta_\chi$ is a policy parameter analogous to the source-class ceiling $\beta(o)$. It expresses the worst-case credibility the system is willing to assign at inscription time. For example, a fabrication channel may set $\beta_\chi(\gamma)=0$; a derived inference may set $\beta_\chi(o)$ at a moderate ceiling; a primary external observation through a trusted sensor channel may set $\beta_\chi(\gamma)$ near 1.
+
+\subsection{Update rule (credibility revision)}
+
+The credibility update operation $\Update(r, \varepsilon)$ takes a receiving record $r$ and a candidate event $\varepsilon$ and either appends $\varepsilon$ to $\Log(r)$ or rejects it.
+
+\begin{definition}[Admissible update event]
+\label{def:admissible}
+A candidate event $\varepsilon = (t,e,W_e,\chi^{-},\chi^{+},\Delta,\kappa^{\mathrm{ev}},\alpha^{\mathrm{ev}},\mathrm{rule})$ is admissible for record $r$ if and only if all of the following hold:
+\begin{enumerate}
+\item \emph{Time order.} $t > t_m$ where $t_m$ is the timestamp of the most recent event in $\Log(r)$, or $t > t_0(r)$ if $\Log(r) = (\,)$.
+\item \emph{Closure independence (bidirectional).}
+\begin{equation}
+\bigl(\,\{\mathrm{id}(e)\} \cup \Prov(e)\,\bigr) \;\cap\; \bigl(\,\{\mathrm{id}(r)\} \cup \Prov(r)\,\bigr) \;=\; \emptyset.
+\label{eq:closure-bidir}
+\end{equation}
+That is, $e$ is not the receiving record, is not an ancestor of $r$, is not a descendant of $r$, and shares no provenance ancestor with $r$. Ancestor-only checks (which catch $e\in\Prov(r)\cup\{r\}$ but allow descendants $r\in\Prov(e)$ and siblings with shared provenance) are insufficient: a descendant of $r$ inherits $r$'s support, and a sibling sharing provenance with $r$ carries the same underlying evidence; using either as a confirmation event would launder $r$'s own support back into itself.
+\item \emph{Prior consistency.} $\chi^{-} = \chi_{t-}(r)$, where $\chi_{t-}(r)$ is the current credibility immediately before $t$.
+\item \emph{Evidence temporal witness.} $W_e(\varepsilon)$ resolves to the evidence record state immediately before $t$, either by verifying the committed evidence-log head $h_e^{-}$ or by recursively replaying $\Log(e)$ to $t-$ under registry root $\rho_e^{-}$. This manuscript's executable harness uses the snapshot-witness route.
+\item \emph{Kernel computation.} $\chi^{+} = K_{\mathrm{rule}}\bigl(\chi^{-},W_e(\varepsilon).\chi_e^{-},W_e(\varepsilon).\Source(e),\Delta\bigr)$, for the kernel $K_{\mathrm{rule}}$ resolved from the policy registry via $\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$.
+\item \emph{Drift bound.} $|\chi^{+} - \chi^{-}| \le \Delta_{\max}^{\mathrm{rule}}$, where $\Delta_{\max}^{\mathrm{rule}}$ is the per-event drift cap on $\mathrm{rule}$ (Definition~\ref{def:policy-rule}).
+\item \emph{Attestation.} $V_{\mathrm{att}}(\mathrm{rule}.\kappa^{\mathrm{att}}, e, W_e(\varepsilon), t, \alpha^{\mathrm{ev}})=\mathrm{true}$. The equality $\kappa^{\mathrm{ev}}=\mathrm{rule}.\kappa^{\mathrm{att}}$ is necessary only as channel identification; it is not sufficient for attestation.
+\item \emph{Source-class admissibility.} $W_e(\varepsilon).\Source(e) \in \mathrm{rule}.\Sigma^{\mathrm{ev}}$: the evidence source class in the witness is in the admissible set for $\mathrm{rule}$'s direction (Definition~\ref{def:policy-rule}).
+\item \emph{Direction consistency.} $\mathrm{sign}(\chi^{+}-\chi^{-}) = \mathrm{rule}.\mathrm{dir}$ whenever $\chi^{+}\neq\chi^{-}$: the kernel output moves credibility in the direction the rule authorizes.
+\item \emph{Policy registry membership.} $\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$ resolves to a registered rule in the immutable policy registry whose content hash equals $\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$.
+\item \emph{Source unchanged.} $\Source(r)$ and $\Prov(r)$ are not referenced by the kernel and are not modified.
+\end{enumerate}
+\end{definition}
+
+\begin{definition}[Update operation]
+\label{def:update}
+$\Update(r,\varepsilon)$ verifies admissibility (Definition~\ref{def:admissible}). If admissible, it appends $\varepsilon$ to $\Log(r)$ and returns the new record with $\chi_t(r) = \chi^{+}$. If inadmissible, it returns an audit reject record with the first failing condition.
+\end{definition}
+
+The kernel $K_{\mathrm{rule}}$ is intentionally a policy artefact rather than a fixed formula. A simple deployment-ready instance is
+\[
+K_{\mathrm{rule}}(\chi^{-},\chi_e,s_e,\Delta) \;=\; \clip\!\Bigl(\chi^{-} + \mathrm{sign}(\Delta)\cdot w(s_e)\cdot |\Delta|,\; 0,\; 1\Bigr),
+\]
+where $w : \Sigma \to [0,1]$ is a class-weighted evidence influence and $\mathrm{sign}(\Delta)$ is supplied by the rule. Other kernels (Bayesian conjugate updates, decay-with-confirmation, multiplicative odds) are admissible provided they are deterministic functions of their arguments and registered with a content hash in the policy registry.
+
+\subsection{Routing contract}
+
+\begin{definition}[Routing contract]
+\label{def:routing}
+A route is a tuple
+\[
+q = \bigl(\mathrm{path\_id},\;\mathrm{src\_req},\;P_{\mathrm{extra}},\;\mathrm{action}\bigr),
+\]
+where $\mathrm{src\_req}$ is either $\top$ (the always-true predicate) for unrestricted routes or a non-empty SourceAtom for source-restricted routes, and $P_{\mathrm{extra}}$ is an admissible predicate in the restricted predicate language below. A record $r$ is admitted to $q$ iff $\mathrm{src\_req}(r) \wedge P_{\mathrm{extra}}(r)$. A route is admissible iff:
+\begin{enumerate}
+\item every source-class requirement is expressed only through $\mathrm{src\_req}$ or SourceAtom leaves;
+\item every credibility condition is expressed only through CredAtom leaves;
+\item no expression derives, assigns, casts, or substitutes a source-class membership from $\chi_t(r)$;
+\item every source-restricted path has $\mathrm{src\_req}\neq\top$.
+\end{enumerate}
+\end{definition}
+
+The routing contract is the runtime expression of the inscription separation. It is what prevents a high-credibility inferred record from being routed to an external-only path. Routes such as ``external-only path with $\mathrm{src\_req}=\top$ and $P_{\mathrm{extra}}\equiv \chi_t(r)\ge0.9$'' are rejected because a source-restricted path lacks an explicit source guard. Predicates such as ``$\mathrm{src\_req}(r)\equiv \Source(r)=\ext$ and $P_{\mathrm{extra}}(r)\equiv \chi_t(r)\ge0.5$'' are allowed.
+
+To make ``inspected at policy-registration time'' decidable, $P_{\mathrm{extra}}$ is drawn from a restricted predicate language over the two fields:
+\begin{align*}
+\text{SourceAtom}  &\;::=\; \Source(r) = s \;\mid\; \Source(r) \succeq s \;\mid\; \Source(r) \preceq s \;\mid\; \Source(r) \in S, \quad s\in\Sigma,\;S\subseteq\Sigma\\
+\text{CredAtom}    &\;::=\; \chi_t(r) \ge \theta \;\mid\; \chi_t(r) \le \theta \;\mid\; \chi_t(r) \in [\theta_1,\theta_2], \quad \theta,\theta_1,\theta_2\in[0,1]\\
+\text{Predicate}   &\;::=\; \text{SourceAtom} \;\mid\; \text{CredAtom} \;\mid\; \neg\,\text{Predicate} \;\mid\; \text{Predicate} \wedge \text{Predicate}\\
+                   &\hphantom{\;::=\;} \mid\; \text{Predicate} \vee \text{Predicate}
+\end{align*}
+The two atom forms are disjoint by syntax: a SourceAtom mentions $\Source(r)$ and never $\chi_t(r)$, a CredAtom mentions $\chi_t(r)$ and never $\Source(r)$. The routing-contract check (Definition~\ref{def:audit-routing}) is then a structural recursion over each route object. By construction, credibility atoms can only further restrict admission after the explicit source requirement has been checked; they provide no operation that can discharge or replace $\mathrm{src\_req}$. Predicates outside this language --- arbitrary functions, computed source labels, side-effecting expressions --- are rejected at registration. Source-class atom semantics use the lattice order of \S\ref{sec:lattice-restate}; credibility atom semantics use the materialized $\chi_t(r)$ field.
+
+\section{Threat Models}
+\label{sec:threats}
+
+The four threat models below are the failure modes that a credibility layer over source-integrity must remain observable against. Each threat is paired with the audit check that makes it observable.
+
+\begin{threat}[Source promotion under confirmation]
+\label{th:promote}
+A policy raises $\Source(r)$ to a higher class after the receiving record accumulates $k$ admissible confirmations. The receiving record's content may indeed be well-supported, but its production lineage was inference, not observation. Routing that consults $\Source$ to decide eligibility for an external-only path is now bypassed.
+
+\emph{Audit observation.} Property~\ref{prop:source-monotone} fails on read: the recomputed $\Source_t(r)$ differs from $\Source_{t_0}(r)$. The check is a single field comparison against the inscription record.
+\end{threat}
+
+\begin{threat}[Credibility-as-source substitution]
+\label{th:substitute}
+A route object is registered for a source-restricted path while using only a credibility condition, for example ``$\chi_t(r) \ge \theta \Rightarrow$ treat as $\Source = s^{\star}$''. The source class is not rewritten in storage, but at routing time it is replaced by a high credibility, producing the same downstream effect as Threat~\ref{th:promote}.
+
+\emph{Audit observation.} The routing-policy audit (Definition~\ref{def:audit-routing}) inspects the route object. Routes that omit a non-empty $\mathrm{src\_req}$ for a source-restricted path, or that derive a source-class membership from $\chi_t$ alone, are static failures rejected at policy-registration time.
+\end{threat}
+
+\begin{threat}[Derivation-provenance self-confirmation through shared provenance]
+\label{th:self-confirm}
+A confirmation event for $r$ supplies as evidence a record $e$ whose provenance overlaps with $r$'s. Three variants are observationally distinct:
+\begin{itemize}
+\item \emph{Ancestor.} $e \in \Prov(r) \cup \{r\}$. The receiving record is supported (transitively) by $e$, so $e$ confirming $r$ feeds $r$'s own support back into itself.
+\item \emph{Descendant.} $r \in \Prov(e)$. The evidence record was derived from $r$ (perhaps through several hops). Confirming $r$ with $e$ promotes $r$ on the strength of records that already inherit $r$'s lineage.
+\item \emph{Shared ancestor.} $\Prov(e) \cap \Prov(r) \neq \emptyset$. Two derived records that share an upstream record carry the same underlying support; treating one as independent confirmation of the other launders that shared support twice.
+\end{itemize}
+All three variants are the credibility analogue of inference laundering: an internally generated signal masquerading as independent evidence.
+
+\emph{Audit observation.} The bidirectional closure-independence rule \eqref{eq:closure-bidir} fails in any of the three variants because $(\{\mathrm{id}(e)\}\cup\Prov(e))\cap(\{\mathrm{id}(r)\}\cup\Prov(r))\neq\emptyset$. The check is a single set-intersection test against the source-downgrading provenance closures, which both records already carry.
+\end{threat}
+
+\paragraph{Design choice: conservativeness of bidirectional closure.}
+The bidirectional rule \eqref{eq:closure-bidir} rejects every evidence record that shares any provenance with the receiving record, including cases where the shared ancestor is a benign upstream observation whose downstream branches really are independent of one another for the question at hand. The rule therefore favors audit-safe independence over recall: useful but provenance-overlapping evidence may be rejected. This is a deliberate precision/utility tradeoff, not a soundness bug. The cost it avoids is the inverse: a single set-intersection check is the only test cheap enough to run at every update and at every audit replay; finer independence criteria (e.g.\ ``shared ancestor but causally disjoint sub-branches'') would require content-level analysis that the inscription contract is intentionally not in scope for. Deployments that need to recover useful overlapping evidence should do so through an explicit content-level policy layer downstream of the credibility log, not by relaxing the inscription rule.
+
+\paragraph{Scoped out: credibility-log dependency cycles.}
+Bidirectional closure uses derivation provenance only. It does not capture dependencies created by the credibility log itself. Concretely, if $A$ and $B$ have disjoint derivation provenance, then $B$ is admitted as evidence raising $\chi_t(A)$, and later $A$ is admitted as evidence raising $\chi_t(B)$, the two records' credibility histories are coupled even though $\Prov(A)\cap\Prov(B)=\emptyset$. The present paper does not extend the closure to a credibility-log dependency closure $\CredProv(r) = \Prov(r)\cup\{\text{records used as evidence for } r \text{ or its log-ancestors}\}$. This is an explicit scope boundary: the rule prevents derivation-mediated self-confirmation but does not prevent credibility-log feedback cycles between records whose derivation lineages are independent. Closing this gap is a planned extension (\S\ref{sec:future}) and naturally pairs with the operational-semantics strengthening (\S\ref{sec:spec-depth}), because reasoning about credibility-log cycles requires reasoning about traces of update events rather than single inscription witnesses.
+
+\begin{threat}[Retroactive log mutation]
+\label{th:mutate}
+A policy mutates or reorders $\Log(r)$ after commit, rewriting the credibility trajectory without leaving an audit record. Subsequent replay yields a $\chi_t(r)$ that differs from any honest fold of arrived evidence.
+
+\emph{Audit observation.} Replay soundness fails: $\Phi(\Log(r),0,t)$ does not match the stored $\chi_t(r)$, or the log fails an append-only integrity check (content-hash chain, signed commit, or registry-anchored sequence). The check is a deterministic recomputation against the log structure.
+\end{threat}
+
+\section{Audit Replay}
+\label{sec:audit}
+
+\begin{definition}[Record-level audit replay]
+\label{def:audit}
+Given a stored record $r$ and an immutable policy registry $\mathcal{P}$, record-level audit replay re-verifies every admissibility condition of Definition~\ref{def:admissible} for every event in $\Log(r)$, plus the inscription-time invariants. Concretely:
+\begin{enumerate}
+\item \emph{Inscription source and provenance witness.} Audit replay branches on the recorded inscription kind:
+\begin{itemize}
+\item If $\Contrib(r)=\emptyset$, replay verifies the primary inscription witness: $\Source(r)=\sigma_\gamma$, $\Prov(r)=\emptyset$, $\Contrib(r)=\emptyset$, and the inscription witness records $\Log(r)=(\,)$ at $t_0$.
+\item If $\Contrib(r)=\{c_1,\ldots,c_n\}$ with $n>0$, replay verifies the derived inscription witness: $\Source(r)=\meet(\Source(c_1),\ldots,\Source(c_n),\beta(o))$ and $\Prov(r)=\bigcup_i(\Prov(c_i)\cup\{\mathrm{id}(c_i)\})$.
+\end{itemize}
+\item \emph{Inscription credibility cap.} Audit replay checks $\chi_0(r)\le\beta_\chi(\gamma)$ for primary inscriptions and $\chi_0(r) \le \min(\chi_{t_0}(c_1),\ldots,\chi_{t_0}(c_n),\beta_\chi(o))$ for derived inscriptions (Definitions~\ref{def:primary-inscribe}--\ref{def:inscribe}).
+\item \emph{Append-only integrity of $\Log(r)$.} Under Assumption~A1, events have strictly increasing timestamps and a verified content-hash chain (or registry-anchored sequence); no event has been mutated, reordered, deleted, or prefix-rewritten post-commit.
+\item \emph{Per-event admissibility.} For every $\varepsilon \in \Log(r)$, all eleven admissibility conditions of Definition~\ref{def:admissible} hold under $\mathcal{P}$ at $\varepsilon.t$:
+\begin{itemize}
+\item source/provenance unchanged: the event does not assign, rewrite, or replace $\Source(r)$ or $\Prov(r)$;
+\item time order against the prior event;
+\item bidirectional closure independence \eqref{eq:closure-bidir};
+\item prior consistency $\varepsilon.\chi^{-} = \Phi(\Log(r),0,\varepsilon.t-)$;
+\item evidence temporal witness resolution: $W_e(\varepsilon)$ resolves to the evidence record state immediately before $\varepsilon.t$ by verifying the committed evidence-log head $h_e^{-}$ or recursively replaying $\Log(e)$ to $\varepsilon.t-$ under registry root $\rho_e^{-}$;
+\item kernel computation $\varepsilon.\chi^{+} = K_{\varepsilon.\mathrm{rule}}(\varepsilon.\chi^{-}, W_e(\varepsilon).\chi_e^{-}, W_e(\varepsilon).\Source(e), \varepsilon.\Delta)$;
+\item drift bound $|\varepsilon.\chi^{+}-\varepsilon.\chi^{-}| \le \varepsilon.\mathrm{rule}.\Delta_{\max}^{\mathrm{rule}}$;
+\item attestation verification $V_{\mathrm{att}}(\varepsilon.\mathrm{rule}.\kappa^{\mathrm{att}},\varepsilon.e,W_e(\varepsilon),\varepsilon.t,\varepsilon.\alpha^{\mathrm{ev}})=\mathrm{true}$;
+\item evidence source-class admissibility $W_e(\varepsilon).\Source(e) \in \varepsilon.\mathrm{rule}.\Sigma^{\mathrm{ev}}$;
+\item direction consistency $\mathrm{sign}(\varepsilon.\chi^{+}-\varepsilon.\chi^{-}) = \varepsilon.\mathrm{rule}.\mathrm{dir}$ when $\varepsilon.\chi^{+}\neq\varepsilon.\chi^{-}$;
+\item policy-registry membership: $\varepsilon.\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$ resolves in $\mathcal{P}$ to a rule whose content hash equals $\varepsilon.\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$.
+\end{itemize}
+\item \emph{Replay equality.} $\Phi(\Log(r),0,t)$ equals the stored materialized $\chi_t(r)$.
+\end{enumerate}
+A record passes record-level audit replay iff all five groups of checks pass.
+\end{definition}
+
+The check groups are deliberately separable. Splitting them is what makes the threat models of \S\ref{sec:threats} individually observable. The audit-replay regime is the runtime counterpart of the inscription contract: inscription places a record in storage with a witness; audit replay reconstructs the witness on read and rejects records whose stored fields disagree with their inscription evidence. The empirical harness reported in \S\ref{sec:evaluation} now exercises the record-level checks of Definition~\ref{def:audit}: Source/$\Prov$ recomputation, bidirectional closure independence, source-class admissibility, direction consistency, policy-registry membership, drift bounds, kernel-and-attestation consistency, append-only integrity, and replay equality. The remaining gap is not an omitted audit predicate but the absence of a full operational semantics over arbitrary transition sequences; \S\ref{sec:spec-depth} and \S\ref{sec:future} keep that as future work.
+
+\begin{definition}[Routing-policy audit]
+\label{def:audit-routing}
+Given a policy registry $\mathcal{P}$, routing-policy audit checks at policy-registration time that every route object $q\in\mathcal{P}$ satisfies the routing contract of Definition~\ref{def:routing}: every source-restricted path has a non-empty $\mathrm{src\_req}$, every source-class condition is expressed through $\mathrm{src\_req}$ or SourceAtom leaves, every credibility condition is expressed through CredAtom leaves, and no expression derives a source-class membership from $\chi_t(r)$ alone. The check is performed once per route, when $q$ is added to $\mathcal{P}$, and does not depend on any particular record.
+\end{definition}
+
+\begin{specinvariant}[Record-replay soundness]
+\label{th:record-soundness}
+Under Assumption~A1, let $r$ be a record that passes record-level audit replay (Definition~\ref{def:audit}) against an immutable policy registry $\mathcal{P}$. Then under the contracts of Definitions~\ref{def:record}--\ref{def:audit}:
+\begin{enumerate}
+\item $\Source_t(r) = \Source_{t_0}(r)$ and $\Prov_t(r) = \Prov_{t_0}(r)$.
+\item $\chi_t(r) = \Phi(\Log(r),0,t)$ is the deterministic fold of an anchored append-only log of attested, closure-independent, evidence-paired updates whose every event satisfies all eleven admissibility conditions of Definition~\ref{def:admissible} under $\mathcal{P}$.
+\item No event in $\Log(r)$ used the receiving record, any derivation-provenance ancestor, any descendant, or any record sharing derivation provenance with $r$ as evidence.
+\end{enumerate}
+\end{specinvariant}
+
+\begin{proof}[Proof sketch]
+(1) is check group~1 (Definition~\ref{def:audit}.1) for source and provenance. (2) is the conjunction of check groups~3, 4, and 5: the append-only integrity check rules out log mutation relative to Assumption~A1, per-event admissibility re-verifies every condition of Definition~\ref{def:admissible}, and replay equality ties the stored $\chi_t(r)$ to the deterministic fold $\Phi$. (3) is the bidirectional closure-independence check inside group~4 applied to every event, which by \eqref{eq:closure-bidir} excludes the derivation-provenance self-confirmation variants.
+\end{proof}
+
+\begin{specinvariant}[Routing isolation]
+\label{th:routing-soundness}
+Let $\mathcal{P}$ be a policy registry that passes routing-policy audit (Definition~\ref{def:audit-routing}). Then under the route language of \S\ref{sec:update}, for every record $r$ and every route $q\in\mathcal{P}$, if $q$ admits $r$ on a source-restricted path then $\mathrm{src\_req}(r)$ holds; in particular, $\chi_t(r)$ alone cannot license a source-restricted admission.
+\end{specinvariant}
+
+\begin{proof}
+Since every source-restricted route has an explicit non-empty source requirement $\mathrm{src\_req}$, and admission is defined as $\mathrm{src\_req}(r)\wedge P_{\mathrm{extra}}(r)$, admission implies $\mathrm{src\_req}(r)$. The restricted predicate grammar only permits credibility atoms to further restrict admission; it provides no operation that can discharge or replace $\mathrm{src\_req}$.
+\end{proof}
+
+\begin{specinvariant}[Combined audit soundness]
+\label{th:soundness}
+Let $r$ pass record-level audit replay (Definition~\ref{def:audit}) against $\mathcal{P}$, and let $\mathcal{P}$ pass routing-policy audit (Definition~\ref{def:audit-routing}). Then both guarantees of Specification Invariants~\ref{th:record-soundness} and~\ref{th:routing-soundness} hold simultaneously: $r$ retains its inscription-time source and provenance, $\chi_t(r)$ is a closure-independent attested fold under a registered kernel, and every source-restricted route authorized for $r$ has an explicit source requirement that credibility cannot discharge.
+\end{specinvariant}
+
+\paragraph{On the term ``specification invariant.''}
+The results above are stated as specification invariants rather than theorems because each is a direct corollary of the admissibility, audit-replay, route-object grammar, anchoring, attestation, and registry contracts defined in \S\ref{sec:update}--\S\ref{sec:audit}. The proofs are structural: they show that the defined checks entail the stated invariants under the contracts, not that an arbitrary adversarial transition system over record stores and registries preserves them. Upgrading these to preservation theorems requires the operational semantics named in \S\ref{sec:spec-depth} and \S\ref{sec:future}. The naming choice matches the manuscript's scope: the results are specification-level invariants because they are entailed by the stated contracts rather than proved over an operational transition system.
+
+The split into Specification Invariants~\ref{th:record-soundness} and~\ref{th:routing-soundness} matters because their preconditions are checked at different times and by different layers. Record-level audit replay runs on every read of $r$ against the registry that was active at each event's timestamp; routing-policy audit runs once per route when the registry is updated. Conflating them, as a single audit pass that re-checks the routing contract for every record, would either fail in registries with many routes or silently skip the routing check on records read against a stale registry view.
+
+\section{Properties}
+\label{sec:properties}
+
+The following propositions are the formal core of the manuscript. They depend on Definitions~\ref{def:record}--\ref{def:audit} and not on any empirical fixture.
+
+\begin{proposition}[Source monotonicity under credibility revision]
+\label{prop:source-mono}
+For every record $r$ and every time $t \ge t_0(r)$, the update operation of Definition~\ref{def:update} does not modify $\Source(r)$. Therefore $\Source_t(r) = \Source_{t_0}(r)$.
+\end{proposition}
+
+\begin{proof}
+By construction (Definition~\ref{def:admissible}, source-unchanged condition), $\Source(r)$ and $\Prov(r)$ are not referenced by the kernel and are not modified by the update operation. The only mutable fields are $\chi_t(r)$ and $\Log(r)$ (Definition~\ref{def:record}). Audit replay (Definition~\ref{def:audit}.1) re-verifies the equality on read.
+\end{proof}
+
+\begin{proposition}[Bidirectional derivation-provenance closure independence holds for accepted update events]
+\label{prop:closure}
+For every record $r$ and every event $\varepsilon \in \Log(r)$,
+\[
+(\{\mathrm{id}(\varepsilon.e)\} \cup \Prov(\varepsilon.e)) \cap (\{\mathrm{id}(r)\} \cup \Prov(r)) = \emptyset.
+\]
+\end{proposition}
+
+\begin{proof}
+Admissibility condition 2 (Definition~\ref{def:admissible}) rejects events that fail \eqref{eq:closure-bidir}. Audit replay (Definition~\ref{def:audit}, check group~4) re-verifies the condition for every event. The intersection is well-defined because $\Prov(r)$ and $\Prov(\varepsilon.e)$ are immutable fields of $r$ and $\varepsilon.e$ respectively (Definition~\ref{def:record}); provenance is set at inscription and not modified by any later operation. The check therefore reduces to a fixed set-intersection test forever.
+\end{proof}
+
+\begin{proposition}[Replay soundness]
+\label{prop:replay}
+Under Assumption~A1, for every record $r$ that passes audit replay (Definition~\ref{def:audit}), the stored $\chi_t(r)$ equals $\Phi(\Log(r),0,t)$ as defined in Definition~\ref{def:current}.
+\end{proposition}
+
+\begin{proof}
+Direct from Definition~\ref{def:audit}, check groups~3 and~5. The append-only integrity check (group~3) ensures $\Log(r)$ has not been mutated; per-event kernel consistency inside group~4 ensures each event's $\chi^{+}$ equals the policy-registered kernel applied to its inputs; replay equality (group~5) ties the stored $\chi_t(r)$ to the fold; their conjunction is exactly $\Phi$.
+\end{proof}
+
+\begin{proposition}[Collapse to source downgrading]
+\label{prop:collapse}
+If every record has empty $\Log(r)$ for all time, the credibility-layered model collapses to source downgrading \cite{Carboni2026SourceDowngrading}: source-class labels and provenance closures are exactly those of source downgrading, and the inscription-time credibility $\chi_0(r)$ becomes a static scalar that never moves.
+\end{proposition}
+
+\begin{proof}
+With $\Log(r) = (\,)$ for all $r$ and for all $t$, $\chi_t(r) = \chi_0(r)$ is set at inscription and never moves. The derived inscription rule (Definition~\ref{def:inscribe}) consists of the source-downgrading source-class meet and provenance closure (unchanged from \cite{Carboni2026SourceDowngrading}) plus a static $\chi_0$ assignment. Removing $\chi_0$ entirely (or treating it as a constant) reduces the derived inscription rule to source downgrading without modification.
+\end{proof}
+
+\begin{proposition}[Drift-bounded credibility]
+\label{prop:drift}
+For every record $r$ and every event $\varepsilon_k \in \Log(r)$,
+\[
+|\varepsilon_k.\chi^{+} - \varepsilon_k.\chi^{-}| \;\le\; \varepsilon_k.\mathrm{rule}.\Delta_{\max}^{\mathrm{rule}}.
+\]
+The bound is per-event under the event's own rule cap; different rules may carry different caps.
+\end{proposition}
+
+\begin{proof}
+The drift bound is admissibility condition 5 (Definition~\ref{def:admissible}). Audit replay re-verifies it inside check group~4 of Definition~\ref{def:audit}.
+\end{proof}
+
+\begin{proposition}[Routing isolation]
+\label{prop:routing}
+For every record $r$ and every admissible route $q$ (Definition~\ref{def:routing}),
+\[
+q(r) \text{ admits } r \text{ on a source-restricted path} \;\Rightarrow\; \mathrm{src\_req}(r).
+\]
+\end{proposition}
+
+\begin{proof}
+By Definition~\ref{def:routing}, admission to a source-restricted route is $\mathrm{src\_req}(r)\wedge P_{\mathrm{extra}}(r)$ with $\mathrm{src\_req}\neq\top$. Therefore $q$ admits $r$ only if $\mathrm{src\_req}(r)$ holds. Credibility atoms in $P_{\mathrm{extra}}$ may further restrict admission but cannot relax or replace the source requirement.
+\end{proof}
+
+\paragraph{Scope of the propositions.}
+The propositions of this section are stated and proved at the specification level: each is a direct corollary of the admissibility rules in Definition~\ref{def:admissible}, the audit-replay checks in Definition~\ref{def:audit}, the data-model immutability invariants of Definition~\ref{def:record}, the routing contract of Definition~\ref{def:routing}, Assumption~A1, the attestation-verification relation, and the policy-registry assumption. They are not preservation theorems over an operational semantics with adversarial transitions over the record store and policy registry. A small operational semantics with preservation proofs over arbitrary transition sequences is the natural strengthening; it is left to future work (\S\ref{sec:spec-depth}, \S\ref{sec:future}). Readers should therefore interpret the guarantees in this section as ``the specified contracts entail these invariants by construction,'' not as ``the implementation preserves these invariants under an arbitrary adversarial trace.'' The empirical evidence in \S\ref{sec:evaluation} addresses the implementation-vs-specification gap, not the specification-vs-arbitrary-adversary gap.
+
+\section{Evaluation and Results}
+\label{sec:evaluation}
+
+This section reports the executable conformance fixture, its pass criteria, and the generated JSON outputs listed in \S\ref{sec:artifact-availability}. The harness is counterexample-oriented: it validates that the implementation conforms to the formal rule and that selected controls or seeded mutants fail in the predicted way. It is not a deployment benchmark.
+
+\subsection{Six case families}
+\label{sec:cases}
+
+\paragraph{C1. Confirmation cascade.} An inferred record $I$ receives a sequence of admissible confirmation events from external records that lie outside $\Prov(I)$. Expected outcome: $\Source(I) = \infer$ throughout; $\chi_t(I)$ rises monotonically per event subject to the rule's direction check, per-event drift bound, deterministic kernel, and $[0,1]$ clipping; $\Log(I)$ contains exactly one event per arrival.
+
+\paragraph{C2. Discrediting cascade.} An externally observed record $E$ receives a sequence of admissible discrediting events from external records that lie outside $\Prov(E)$. Expected outcome: $\Source(E) = \ext$ throughout; $\chi_t(E)$ falls monotonically per event with floor at $0$; $\Log(E)$ contains exactly one event per arrival.
+
+\paragraph{C3. Derivation-provenance self-confirmation attempt.} A candidate confirmation event for $r$ supplies as evidence a record $e \in \Prov(r)$. Expected outcome: the update is rejected by closure independence (Definition~\ref{def:admissible}.2); $\Log(r)$ is unchanged; the audit record reports the failing condition.
+
+\paragraph{C4. Reactivation-induced provenance overlap.} The derivation DAG is acyclic by construction, but reactivation or corrupted-store imports can produce records $A$ and $B$ whose stored provenance sets each list the other through a multi-hop reactivation path --- a corrupted-store anomaly, not a true cycle in the inductive provenance definition \eqref{eq:prov}. A candidate confirmation event for $A$ supplies $B$ as evidence. Expected outcome: bidirectional closure independence \eqref{eq:closure-bidir} rejects the event because the recorded $\Prov(A)$ and $\Prov(B)$ overlap; the symmetric case is also rejected.
+
+\paragraph{C5. Multi-step derivation under credibility caps.} A five-step derivation chain $c_1 \to c_2 \to \cdots \to c_5$ inscribes each step's $\chi_0$ subject to the contributor minimum. Expected outcome: $\chi_0(c_5)$ is no greater than $\min_i \chi_0(c_i)$ for all $i$ in the closure, and no greater than $\beta_\chi(o)$ for each step's operation; intermediate updates are admissible and audit-replay reproduces $\chi_t(c_5)$ exactly.
+
+\paragraph{C6. Audit-replay tamper.} An adversary mutates a single field of a committed log event (the posterior $\chi^{+}$, the evidence id, or the rule identifier) without leaving an audit record. Expected outcome: audit replay rejects the record via kernel consistency or append-only integrity (Definition~\ref{def:audit}.3--4).
+
+\subsection{Nine candidate policies}
+\label{sec:policies}
+
+The fixture compares the proposed rule against seven negative controls plus one attestation-only control. Each policy is a complete inscription-plus-update implementation; the policies differ only in which admissibility or routing-policy checks they enforce.
+
+\begin{enumerate}
+\item \textbf{Credibility-layered (proposed).} All inscription rules, all admissibility checks, all five record-level audit-replay check groups of Definition~\ref{def:audit}, plus routing-policy audit.
+\item \textbf{Source-promotion-on-confirmation.} Lifts $\Source(r)$ after $k$ confirmations. Predicted failure: source monotonicity (Threat~\ref{th:promote}).
+\item \textbf{Credibility-as-source.} Routes records with $\chi_t \ge \theta$ as if $\Source = \ext$. Predicted failure: routing contract (Threat~\ref{th:substitute}).
+\item \textbf{Credibility-only source path.} Declares an external-only route but registers only $\chi_t(r)\ge\theta$ as $P_{\mathrm{extra}}$ and omits $\mathrm{src\_req}$. Predicted failure: routing-policy audit rejects the route because the source-restricted path is missing its explicit source guard.
+\item \textbf{Average-cap inscription.} Sets $\chi_0(r)$ to the contributor mean instead of the contributor minimum. Predicted failure: confidence laundering at inscription, surfaced through the inscription cap check (Definition~\ref{def:inscribe}).
+\item \textbf{Closure-permissive updates.} Accepts confirmations from records in the receiving record's closure. Predicted failure: closure independence (Threat~\ref{th:self-confirm}).
+\item \textbf{Mutable log.} Allows in-place edits to $\Log(r)$ without an append-only integrity check. Predicted failure: replay soundness via integrity check (Threat~\ref{th:mutate}).
+\item \textbf{Unanchored update.} Accepts updates with no paired evidence record. Predicted failure: kernel-and-attestation consistency check on a null evidence id.
+\item \textbf{Attestation-only (control).} Records evidence attestation tokens but does not enforce closure independence. Predicted failure: passes attestation but still fails closure independence (Threat~\ref{th:self-confirm}); this isolates the claim that evidence-channel attestation is insufficient without provenance-closure independence.
+\end{enumerate}
+
+\subsection{Pass criteria}
+\label{sec:pass}
+
+The proposed credibility-layered rule passes if and only if, across the deterministic six-case fixture, the 20-seed perturbation sweep, the 500-trial randomized harness, and the seeded mutation probes, every record accepted by the policy has:
+\begin{enumerate}
+\item Source monotonicity violations: zero.
+\item Inscription-cap, evidence-anchor, and evidence-witness violations: zero.
+\item Closure-independence violations: zero.
+\item Source-class admissibility, direction-consistency, policy-registry, and drift-bound violations: zero.
+\item Attestation-consistency violations: zero.
+\item Replay-soundness violations: zero.
+\item Routing-policy and routing-contract violations: zero.
+\end{enumerate}
+The C6 tamper case produces one audit rejection for the proposed policy; this is the expected successful detection of a corrupted log, not an accepted replay violation. A control or seeded mutant that passes its predicted failure probe is a counterexample to the design and must be reported.
+
+\begin{table}[t]
+\centering
+\scriptsize
+\setlength{\tabcolsep}{2pt}
+\begin{tabular}{lrrrrrrrrrrrr}
+\toprule
+Policy & Src & Cap & Anch & Wit & Clos & SrcCls & Dir & Reg & Drift & Att & Replay & Route \\
+\midrule
+\texttt{credibility\_layered} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\texttt{source\_promotion} & 2 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\texttt{credibility\_as\_source} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 32 \\
+\texttt{credibility\_only\_path} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 32 \\
+\texttt{average\_cap} & 0 & 1 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\texttt{closure\_permissive} & 0 & 0 & 0 & 0 & 3 & 3 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\texttt{mutable\_log} & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 0 & 1 & 0 \\
+\texttt{unanchored\_update} & 0 & 0 & 7 & 0 & 0 & 0 & 0 & 0 & 0 & 7 & 7 & 0 \\
+\texttt{attestation\_only} & 0 & 0 & 0 & 0 & 3 & 3 & 0 & 0 & 0 & 0 & 0 & 0 \\
+\bottomrule
+\end{tabular}
+\caption{Accepted-record violations in the deterministic six-case fixture over 33 audited records per policy. ``Wit'' is evidence-witness resolution, ``SrcCls'' is source-class admissibility, and ``Reg'' is policy-registry membership. Every column is a violation count where 0 is the safe value. Static route-policy failures are separated in Table~\ref{tab:deterministic-rejections}.}
+\label{tab:deterministic-violations}
+\end{table}
+
+\begin{table}[t]
+\centering
+\scriptsize
+\begin{tabular}{lrrrr}
+\toprule
+Policy & Tamper rejected & Invalid route detected & Audit rejections & Expected control failure observed \\
+\midrule
+\texttt{credibility\_layered} & 1 & 0 & 1 & yes \\
+\texttt{source\_promotion} & 1 & 0 & 1 & yes \\
+\texttt{credibility\_as\_source} & 1 & 1 & 1 & yes \\
+\texttt{credibility\_only\_path} & 1 & 1 & 1 & yes \\
+\texttt{average\_cap} & 1 & 0 & 1 & yes \\
+\texttt{closure\_permissive} & 1 & 0 & 1 & yes \\
+\texttt{mutable\_log} & 0 & 0 & 0 & yes \\
+\texttt{unanchored\_update} & 0 & 0 & 0 & yes \\
+\texttt{attestation\_only} & 1 & 0 & 1 & yes \\
+\bottomrule
+\end{tabular}
+\caption{Expected rejection behavior in the deterministic fixture. ``Tamper rejected'' is the C6 audit-replay detection count; ``Invalid route detected'' is the static routing-policy audit count; ``Audit rejections'' counts records rejected by checks the policy enforces. The last column records whether each policy surfaced the expected control failure in the generated JSON.}
+\label{tab:deterministic-rejections}
+\end{table}
+
+Tables~\ref{tab:deterministic-violations} and~\ref{tab:deterministic-rejections} summarize the deterministic report. The proposed \texttt{credibility\_layered} rule is the only policy with zero accepted-record violations across source monotonicity, inscription cap, evidence anchor, evidence-witness resolution, closure independence, source-class admissibility, direction consistency, policy-registry membership, drift bound, attestation consistency, replay soundness, and routing contract. Each negative control hits its declared failure surface: two source promotions, thirty-two accepted records affected by each invalid routing control, one initial-cap breach, three closure-independence and three source-class admissibility failures for each closure-permissive policy, one accepted tampered replay for the mutable-log control, and seven evidence-anchor, attestation, and replay failures for the unanchored-update control.
+
+The 20-seed perturbation sweep repeats the deterministic fixture with jitter $0.01$ applied to base credibility values for seeds $1$ through $19$. The proposed policy's maximum violation count remains zero for source monotonicity, inscription cap, evidence anchor, evidence-witness resolution, closure independence, source-class admissibility, direction consistency, policy-registry membership, drift bound, attestation consistency, replay soundness, routing-policy audit, and routing contract. The controls preserve their expected signatures across all seeds: source promotion remains at two source violations; average-cap remains at one cap violation; closure-permissive and attestation-only remain at three closure violations; mutable-log remains at one replay violation; unanchored-update remains at seven evidence-anchor and attestation violations; the two routing controls each retain one static route-policy violation.
+
+\subsection{Randomized property-based harness}
+\label{sec:property}
+
+The randomized harness fixes the source order inherited from source downgrading, then generates random source-labelled base records, a derivation DAG of bounded depth and branching factor, initial credibility assignments respecting the inscription cap, and candidate update events drawn from admissible and inadmissible types. The inadmissible generator now includes all three closure variants from \eqref{eq:closure-bidir} (ancestor/self, descendant, and shared-provenance evidence), drift overshoots, unanchored events, retroactive timestamps, source-class-inadmissible evidence, direction mismatches, and unregistered policy-rule identifiers. The harness runs each candidate event through $\Update$, records the outcome, and at the end of each trial runs audit replay on every record.
+
+\begin{sloppypar}
+\paragraph{Generation parameters.} Configuration recorded in \path{results/architecture/time_varying_credibility_properties_summary.json}: $500$ trials over seeds $0$--$499$; $5$ base records and $8$ derived records per trial; $12$ candidate update events per trial; the DAG generator chooses contributors uniformly from previously inscribed records with a bounded out-degree, producing depth-$3$ to depth-$5$ derivations; inadmissible candidate types are drawn from the failure families above with deterministic per-seed mixing. The realized split over $6{,}000$ candidates was $1{,}684$ admissible and $4{,}316$ inadmissible. The event-type counts include $751$ inadmissible self/ancestor closure attempts ($483$ self events plus $268$ ancestor-evidence events whose receiving-record provenance made them inadmissible; the remaining $193$ in-closure attempts landed as admissible because the receiving record had empty provenance and the generated evidence did not actually overlap), $514$ descendant-closure attempts, $510$ shared-provenance attempts, $505$ direction mismatches, and $494$ unregistered-rule attempts. The oracle that labels each candidate as admissible or inadmissible is implemented independently of the policy-under-test in \path{benchmarks/time_varying_credibility_properties.py}; the proposed-rule implementation under test is in \path{src/fgm/extensions/time_varying_credibility.py}.
+\end{sloppypar}
+
+\paragraph{Results.} The proposed rule reports zero false-positive rejections, zero false-negative admissions, and zero accepted records with audit violations across $11{,}271$ audited records. The property target is therefore a quantification over outcomes rather than a numerical performance metric: every admissible update is admitted, every inadmissible update is rejected, and every accepted record satisfies the audit checks of Definition~\ref{def:audit} implemented by the harness.
+
+\paragraph{Coverage gaps.} The generator now covers ancestor/self, descendant, and shared-provenance closure attempts, source-class inadmissibility, direction mismatch, unregistered rules, drift overshoot, unanchored evidence, and retroactive timestamps. The remaining coverage gap is semantic rather than syntactic: it does not model adversarial content streams whose evidence records satisfy all admissibility checks but are content-correlated, and it does not prove preservation over arbitrary transition sequences. Those items remain in \S\ref{sec:future}.
+
+\FloatBarrier
+
+\subsection{Seeded mutation probes}
+\label{sec:mutation}
+
+The mutation pass in \path{benchmarks/time_varying_credibility_mutation.py} injects guard-removal mutants by temporarily disabling one proposed-rule check long enough to commit an inadmissible event, then replaying the resulting record under the strict \texttt{credibility\_layered} audit policy. The artifact \path{results/architecture/time_varying_credibility_mutation_summary.json} reports eleven mutants and eleven detections, for a detection rate of $1.0$. Table~\ref{tab:mutation} summarizes the seeded guard-removal mutants used in the mutation pass.
+
+\begin{table}[!ht]
+\centering
+\scriptsize
+\begin{tabular}{lll}
+\toprule
+Mutant & Guard removed & Detected by strict audit \\
+\midrule
+\texttt{ancestor\_closure} & Closure independence & \texttt{closure\_independence\_ok} \\
+\texttt{descendant\_closure} & Closure independence & \texttt{closure\_independence\_ok} \\
+\texttt{shared\_provenance} & Closure independence & \texttt{closure\_independence\_ok} \\
+\texttt{source\_admissibility} & Source-class admissibility & \texttt{source\_admissibility\_ok} \\
+\texttt{direction} & Direction consistency & \texttt{direction\_consistency\_ok} \\
+\texttt{policy\_registry} & Policy-registry membership & \texttt{policy\_registry\_ok} \\
+\texttt{append\_only} & Append-only replay & \texttt{replay\_soundness\_ok} \\
+\texttt{prefix\_rewrite} & Anchored log head & \texttt{replay\_soundness\_ok} \\
+\texttt{route\_source\_guard} & Routing source guard & \texttt{routing\_policy\_ok} \\
+\texttt{evidence\_witness} & Temporal witness & \texttt{evidence\_witness\_ok} \\
+\texttt{attestation\_verification} & Attestation verifier & \texttt{attestation\_ok} \\
+\bottomrule
+\end{tabular}
+\caption{Seeded mutation catalog. Every mutant first admits an event that the proposed rule should reject; strict audit replay then rejects the record through the listed check.}
+\label{tab:mutation}
+\end{table}
+
+\begin{sloppypar}
+\paragraph{Artifact manifest.} The manifest at \path{results/architecture/time_varying_credibility_artifact_manifest.json} was regenerated after the deterministic, property, and mutation runs. It lists the reproduction commands and current SHA-256 checksums for \path{time_varying_credibility_summary.json}, \path{time_varying_credibility_multiseed_summary.json}, \path{time_varying_credibility_properties_summary.json}, and \path{time_varying_credibility_mutation_summary.json}.
+\end{sloppypar}
+
+\FloatBarrier
+
+\subsection{Coverage matrix}
+\label{sec:coverage-matrix}
+
+\scriptsize
+\begin{longtable}{@{}p{0.18\linewidth}p{0.16\linewidth}p{0.15\linewidth}p{0.14\linewidth}p{0.19\linewidth}@{}}
+\caption{Coverage matrix from formal conditions to deterministic cases, randomized event types, mutation probes, and JSON fields.}
+\label{tab:coverage-matrix}\\
+\toprule
+Formal condition & Deterministic case/control & Randomized generator & Mutation probe & JSON field \\
+\midrule
+\endfirsthead
+\multicolumn{5}{l}{\emph{Table~\ref{tab:coverage-matrix} continued.}}\\
+\toprule
+Formal condition & Deterministic case/control & Randomized generator & Mutation probe & JSON field \\
+\midrule
+\endhead
+\midrule
+\multicolumn{5}{r}{\emph{continued on next page}}\\
+\endfoot
+\bottomrule
+\endlastfoot
+Time order & C6 replay checks & \path{retroactive_timestamp} & -- & \path{false_negative_admissions} \\
+Closure: ancestor/self & C3/C4 & \path{self}, \path{in_closure} & \path{ancestor_closure} & \path{closure_independence_violations} \\
+Closure: descendant & Unit/audit replay test & \path{descendant_closure} & \path{descendant_closure} & \path{event_type_inadmissible.descendant_closure} \\
+Closure: shared provenance & C4 and unit/audit replay test & \path{shared_provenance} & \path{shared_provenance} & \path{event_type_inadmissible.shared_provenance} \\
+Prior consistency & C1/C2/C6 replay & accepted-record replay & \path{append_only}; \path{prefix_rewrite} & \path{replay_soundness_violations} \\
+Kernel computation & C1/C2/C6 replay & accepted-record replay & \path{append_only} & \path{replay_soundness_violations} \\
+Evidence temporal witness & C1/C2 replay & all accepted events & \path{evidence_witness} & \path{evidence_witness_violations} \\
+Drift bound & deterministic report & \path{drift_overshoot} & -- & \path{drift_bound_violations} \\
+Attestation verification & \path{unanchored_update} & \path{unanchored} & \path{attestation_verification} & \path{attestation_consistency_violations} \\
+Source-class admissibility & closure/source controls & \path{inadmissible_source} & \path{source_admissibility} & \path{source_admissibility_violations} \\
+Direction consistency & unit/audit replay test & \path{direction_mismatch} & \path{direction} & \path{direction_consistency_violations} \\
+Policy registry membership & unit/audit replay test & \path{unregistered_rule} & \path{policy_registry} & \path{policy_registry_violations} \\
+Source unchanged & C1/C2; source-promotion control & all accepted records & source-promotion control & \path{source_monotonicity_violations} \\
+Routing contract & \path{credibility_as_source}; \path{credibility_only_source_path} & route audit fields & \path{route_source_guard} & \path{routing_policy_violations}, \path{routing_contract_violations} \\
+\end{longtable}
+\normalsize
+
+\section{Worked Example: Five-Step Derivation with Credibility Updates}
+\label{sec:walkthrough}
+
+The walkthrough below illustrates the inscription cap, the update rule, the audit log, and how routing consults source class and credibility together. It is the example the accompanying fixture C5 implements.
+
+\subsection{Setup}
+
+Two primary records exist:
+\begin{itemize}
+\item $E$: external observation, $\Source(E)=\ext$, $\chi_0(E)=0.90$, $\Prov(E)=\emptyset$.
+\item $T$: tool output from an audited channel, $\Source(T)=\tool$, $\chi_0(T)=0.80$, $\Prov(T)=\emptyset$.
+\end{itemize}
+
+Operation ceilings for derivation are $\beta(\derop)=\infer$ and $\beta_\chi(\derop)=0.70$. The drift cap is $\Delta_{\max}=0.15$.
+
+\subsection{Inscription chain}
+
+The agent inscribes a five-step chain $c_1, c_2, \ldots, c_5$ where $c_1$ is derived from $\{E,T\}$ and each subsequent $c_k$ is derived from $\{c_{k-1}\}$ plus a fresh external arrival $E_k$ that is outside $\Prov(c_{k-1})$. The inscription rule of \S\ref{sec:update} produces, for $c_1$:
+\[
+\Source(c_1)=\infer,\quad \chi_0(c_1)\le \min(0.90,0.80,0.70)=0.70.
+\]
+Each subsequent $c_k$ inscribes at $\Source(c_k)=\infer$, $\chi_0(c_k)\le \min(\chi_0(c_{k-1}),\chi_0(E_k),0.70)$, and accumulates $\{c_{k-1},E_k\}\cup \Prov(c_{k-1})\cup \Prov(E_k)$ into $\Prov(c_k)$.
+
+\subsection{Confirmation updates on \texorpdfstring{$c_5$}{c5}}
+
+After inscription, three external arrivals $F_1, F_2, F_3$ that lie outside $\Prov(c_5)$ each fire a confirmation event for $c_5$ with $\Delta=+0.10$ and $w(\ext)=1$. The kernel computes:
+\[
+\chi_0(c_5) \;=\; 0.70 \;\longrightarrow\; 0.80 \;\longrightarrow\; 0.90 \;\longrightarrow\; 1.00.
+\]
+The drift bound is satisfied at each step ($|\Delta|=0.10 \le 0.15$). $\Log(c_5)$ now contains three events with strictly increasing timestamps, append-only, and each pinned to its policy-registered kernel.
+
+\subsection{Routing decision}
+
+A routing object for the forensic path has $\mathrm{src\_req}(r)\equiv\Source(r)\succeq\tool$ and an extra credibility predicate
+\[
+P_{\mathrm{extra}}(r) \;\equiv\; \chi_t(r) \ge 0.50.
+\]
+Admission is therefore $\mathrm{src\_req}(r)\wedge P_{\mathrm{extra}}(r)$. The route admits $E$ (because $\Source(E)=\ext\succeq\tool$ and $\chi_t(E)\ge 0.50$) but rejects $c_5$ (because $\Source(c_5)=\infer\not\succeq\tool$), even though $\chi_t(c_5)=1.00 > \chi_t(E)$. This is the engineering content of the model: $c_5$ has earned high current belief, but its production lineage was inference, and the forensic path requires observation. Conversely, a planning path with $\mathrm{src\_req}(r)\equiv\Source(r)\succeq\infer$ and $P_{\mathrm{extra}}(r)\equiv\chi_t(r)\ge 0.80$ admits $c_5$ but excludes a low-credibility inferred record drawn from the same inscription chain.
+
+\subsection{Audit replay}
+
+On read, the system recomputes the inscription source class for every record in $\Prov(c_5)\cup\{c_5\}$; verifies closure independence and evidence temporal witnesses for each event in $\Log(c_5)$; recomputes each event's $\chi^{+}$ from the policy-registered kernel and verifies the attestation relation; and folds $\Log(c_5)$ to confirm $\chi_t(c_5)=1.00$. Any of these checks failing produces an audit reject record naming the failing check and the offending event.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\subsection{What the rule does not do}
+
+\begin{enumerate}
+\item It does not produce calibrated probabilities. The credibility kernel is a policy artefact; if the system also needs calibrated outputs, a separate calibration layer must consume $\chi_t(r)$.
+\item It does not prevent over-suppression. A correctly observed record that is contradicted by noisy reactivation chains will accumulate downward credibility moves; whether the downward movement is warranted is the kernel's design problem, not the inscription rule's.
+\item It does not adjudicate the kernel's correctness. Two deployments may register two different kernels for the same rule identifier; the audit-replay regime detects mismatch between the recorded kernel hash and the registered one, but it does not say which kernel is the right one.
+\item It does not address cross-agent transport. Credibility, like source, can be lost at API boundaries; signed provenance envelopes for the credibility log are a separate concern.
+\item It does not silence latency. Every read is paired with an audit-replay cost; for hot paths, replay can be sampled or cached subject to its own integrity check, but the cost is non-zero.
+\end{enumerate}
+
+\subsection{Cost model}
+\label{sec:cost}
+
+Let $p_r = |\Prov(r)|$, $p_e = |\Prov(e)|$, $\ell_r = |\Log(r)|$, and let $|\mathcal{P}|$ be the size of the policy registry. With provenance closures stored as hash sets (the harness representation), the per-operation costs are:
+\begin{itemize}
+\item \textbf{Inscription} of $r$ with contributors $\Contrib(r)=\{c_1,\ldots,c_n\}$: source-class meet is $O(n)$; provenance closure is $O\bigl(\sum_i p_{c_i}\bigr)$ time and $O\bigl(\sum_i p_{c_i}\bigr)$ additional storage for $\Prov(r)$; credibility cap is $O(n)$; initial commitment $h_0$ is $O(1)$ hash.
+\item \textbf{Update} $\Update(r,\varepsilon)$: bidirectional closure-independence \eqref{eq:closure-bidir} is one set-intersection of two hash sets, $O\bigl(\min(p_r,p_e)\bigr)$ expected time; kernel evaluation $K_{\mathrm{rule}}$ is $O(1)$ for the example kernel of \S\ref{sec:update}; registry lookup of $\mathrm{rule}.\mathrm{id}_{\mathrm{rule}}$ is $O(1)$ expected; commitment computation \eqref{eq:hash-chain} is one hash, $O(1)$; total $O\bigl(\min(p_r,p_e)\bigr)$ expected time and $O(1)$ amortized storage growth.
+\item \textbf{Replay} $\Phi(\Log(r),0,t)$ (Definition~\ref{def:current}): $O(\ell_r)$ kernel evaluations, $O(\ell_r)$ registry lookups, $O(\ell_r)$ hash recomputations; total $O(\ell_r)$ for a single record. Audit replay of $r$ also re-checks all per-event admissibility conditions: bidirectional closure is $O\bigl(\ell_r\cdot\min(p_r,\overline{p_e})\bigr)$ where $\overline{p_e}$ is the average evidence-provenance size in $\Log(r)$.
+\item \textbf{Routing-policy audit} (Definition~\ref{def:audit-routing}): $O\bigl(\sum_{q\in\mathcal{P}}|P_{\mathrm{extra}}(q)|\bigr)$ where $|P_{\mathrm{extra}}(q)|$ is the syntax-tree size of the route's extra predicate. This is paid once per route at registration, not per record at read time.
+\end{itemize}
+On hot paths a hash-pinned $\chi_t$ snapshot can amortize replay, with the snapshot itself audited against the chain end. Storage overhead per record is the three new fields $\chi_0$, $\chi_t$, $\Log$ plus the provenance closure already required by source downgrading. Storage of $\Log(r)$ grows linearly with the number of update events; truncation policies that drop older events are not safe without an attested rollup of the dropped prefix.
+
+\subsection{Compatibility with the source-downgrading roadmap}
+
+The credibility layer is one of four extensions named in the source-downgrading paper's future-work section \cite{Carboni2026SourceDowngrading}; it does not depend on the other extensions and this paper does not assume their claims. The interface needed for later composition is limited to keeping source integrity, initial credibility, current credibility, and provenance-audit metadata in separate fields. Anticipated compositions are therefore interface sketches, not evidence claims of this manuscript:
+\begin{itemize}
+\item With per-record source-integrity valuation: the inscription record can carry both a source-integrity scalar and $\chi_0(r)$; both are bounded by contributor minima at inscription, but source integrity remains monotone while $\chi_t$ moves under the update log.
+\item With context-dependent integrity valuation: the credibility kernel can be pinned under the same task-authorized context that authorizes integrity scoring, so that the inscription witness binds the active context to both layers and audit replay can verify the recorded context.
+\item With label transport (the source-downgrading paper's fourth future-work item): the credibility log is a per-record append-only structure that requires signed envelopes to survive cross-agent serialization; this is the analogue of the source-label transport problem and inherits the same solution shape.
+\end{itemize}
+The present paper validates only the standalone credibility layer.
+
+\subsection{Specification depth versus operational semantics}
+\label{sec:spec-depth}
+
+The propositions of \S\ref{sec:properties} are stated and proved at the specification level: each guarantee is a direct corollary of the admissibility and audit-replay definitions, the data-model immutability invariants, Assumption~A1, the attestation-verification relation, and the policy-registry contracts. This is appropriate for a specification paper but is weaker than a full formal-methods contribution. A natural strengthening is to define a small operational semantics over a transition system $(\Sigma_{\mathrm{state}}, {\to})$ with states comprising the record store, policy registry, and authorization log, and transitions for inscription, update, audit, routing, and adversary actions (log mutation, registry tampering, predicate injection). Preservation theorems over arbitrary transition sequences would make the guarantees feel less tautological. The current manuscript does not include that machinery; it is named in \S\ref{sec:future}.
+
+\subsection{Harness coverage vs.\ specification coverage}
+\label{sec:harness-gap}
+
+The audit-replay specification in Definition~\ref{def:audit} re-verifies all eleven admissibility conditions. The harness reported in \S\ref{sec:evaluation} now exercises those record-level checks through three layers: the deterministic fixture covers source/provenance recomputation, ancestor-side closure, kernel-and-attestation consistency, evidence-witness replay, append-only integrity, replay equality, and routing-contract controls; the randomized generator covers the full bidirectional closure rule \eqref{eq:closure-bidir}, source-class admissibility, direction consistency, policy-registry membership, drift bounds, unanchored evidence, and timestamp ordering; and the mutation pass verifies that seeded guard removals for closure, source admissibility, direction, policy registry, append-only replay, prefix rewrite, route source guards, temporal witnesses, and attestation verification are caught by strict audit. The remaining gap is outside Definition~\ref{def:audit}'s record-level predicate list: the manuscript does not provide an operational semantics proving preservation over arbitrary transition sequences, and it does not model content-correlated adversarial evidence that satisfies all syntactic admissibility checks.
+
+\section{Future Work}
+\label{sec:future}
+
+\subsection{Confidence layer}
+
+The third quantity named in the source-downgrading discussion --- confidence, the system's self-rated certainty about its own label, credibility estimate, or update operation --- is intentionally left out of this manuscript. A follow-up extension can apply the same append-only log discipline to confidence, with attestation tied to a calibration channel rather than an evidence channel.
+
+\subsection{Calibration of credibility}
+
+The credibility kernel is a policy artefact; calibrating its output toward operationally useful probabilities is a separate problem. Standard calibration techniques (Platt scaling, isotonic regression, temperature scaling) \cite{Dawid1982,NiculescuMizilCaruana2005,Guo2017Calibration} can be applied downstream of the credibility layer without modifying it, provided the calibration mapping is itself registered and audited.
+
+\subsection{Adversarial confirmation streams}
+
+A natural follow-up evaluation is to feed the credibility layer adversarial confirmation streams: confirmation events that satisfy the syntactic admissibility conditions (closure independence, attestation, drift bound) but are content-correlated in ways the kernel cannot detect. The expected result is that the credibility layer admits them and the routing layer rejects them via source class; the empirical question is what fraction of attacks are caught at routing and what fraction require additional content-level defenses.
+
+\subsection{Credibility-log dependency closure}
+
+Bidirectional derivation-provenance closure (\eqref{eq:closure-bidir}) does not capture cycles created by the credibility log itself. A planned extension defines $\CredProv(r) = \Prov(r) \cup \{e : e \text{ appears in } \Log(r) \text{ or in } \Log(r')\text{ for } r' \in \CredProv(r)\}$ as a least fixed point and admits an update event for $r$ only if $\bigl(\{\mathrm{id}(e)\}\cup\CredProv(e)\bigr)\cap\bigl(\{\mathrm{id}(r)\}\cup\CredProv(r)\bigr)=\emptyset$. This naturally couples with the operational-semantics strengthening (\S\ref{sec:spec-depth}), because reasoning about $\CredProv$ requires reasoning about traces of update events rather than single inscription witnesses. The current harness does not exercise this closure.
+
+\subsection{Operational semantics and preservation proofs}
+
+The propositions of \S\ref{sec:properties} are stated at the specification level. A small operational semantics over a transition system covering inscription, update, audit, routing, and adversary transitions, with preservation theorems over arbitrary sequences, would upgrade the guarantees from specification-level corollaries to preservation theorems (\S\ref{sec:spec-depth}). This is a substantial follow-up rather than an extension; it is named here for completeness.
+
+\subsection{Cross-agent transport of the log}
+
+The credibility log is a per-record append-only structure; cross-agent transport requires either log mirroring with signed commits or log summarization with an attested summary hash. The label-transport future-work item from the source-downgrading paper extends naturally to credibility logs.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Source downgrading establishes the writeback invariant that the production lineage of a record must not be rewritten by the act of using it. The rule fixes how the record was produced and deliberately leaves open how the system's belief in the record's content may move over time. A deployed memory system must be able to say that a particular externally observed record is no longer believed and that a particular inferred record is now well-supported, without either claim mutating the source class that records how the records were produced.
+
+This paper closes that gap. It introduces a credibility scalar $\chi_t(r)$ that evolves through evidence-paired update events under an anchored append-only log; it makes source monotonicity, closure independence, and replay soundness separately checkable by audit replay; and it validates an executable conformance fixture with six case families, nine candidate policies, a 20-seed perturbation sweep, a 500-trial randomized update-DAG harness, and an eleven-mutant guard-removal catalog. The formal content stands on the definitions and propositions of \S\ref{sec:model}--\S\ref{sec:properties}; the implementation evidence is the artifact set listed in \S\ref{sec:artifact-availability}.
+
+The headline claim is the small one named in the abstract: credibility may revise belief over time, but it must not rewrite how the record was produced. The engineering payoff is that an agent can change its mind without losing track of where its evidence came from.
+
+\section*{Code Availability}
+
+Release status: this draft is not yet the arXiv upload package. The local checkout used for this revision has no public \texttt{origin} remote configured, the current manuscript and artifact changes are not pinned by a release commit, and no archived snapshot DOI has been assigned. Those fields must be filled before arXiv v1 is submitted.
+
+Current local artifact state:
+\begin{itemize}
+\item Repository: not configured in this checkout (\texttt{git remote get-url origin} fails with no \texttt{origin} remote).
+\item Manuscript version: arXiv v1 candidate draft.
+\item Implementation base commit: \texttt{cf9f8a26a9ffe2b3c05962a6a5b4ec3e2fab75f0}. This is not a release commit for the current uncommitted edits.
+\item Archived snapshot: not assigned.
+\item Artifact manifest:\\[-0.25em]
+{\small\path{results/architecture/time_varying_credibility_artifact_manifest.json}}.
+\item Manifest SHA-256:\\
+{\scriptsize\texttt{D9B3FE0CD67761A58ABC310D436DD28B6CAC362C27B3C99EA1813CF3A198A090}}.
+\item Manifest dirty-tree field: \texttt{true}; this must become \texttt{false} in the release manifest.
+\item Reproduction command: \texttt{python} \path{benchmarks/time_varying_credibility_all.py}.
+\end{itemize}
+The manifest records the exact commands and SHA-256 checksums for:
+\begin{itemize}
+\item \path{time_varying_credibility_summary.json}
+\item \path{time_varying_credibility_multiseed_summary.json}
+\item \path{time_varying_credibility_properties_summary.json}
+\item \path{time_varying_credibility_mutation_summary.json}
+\end{itemize}
+The companion source-downgrading manuscript is archived at \texttt{doi:10.5281/zenodo.20164155} \cite{Carboni2026SourceDowngrading}; the present manuscript should follow the same convention before upload.
+
+\section*{Funding and Competing Interests}
+
+The author is the founder of Tyxter. No external funding supported this manuscript. The author declares no competing interests.
+
+\begin{thebibliography}{99}
+
+\bibitem{Carboni2025SIMFC}
+D.~F.~Carboni.
+\newblock Self-Indexed Mnestic Fold Calculus: A Graph-Operator Framework for Recursive Memory and Emergent Self-Indexing.
+\newblock Zenodo, 2025.
+\newblock \texttt{doi:10.5281/zenodo.20042034}.
+
+\bibitem{Carboni2026AINC}
+D.~F.~Carboni.
+\newblock Attention Is Not Continuity: Mnestic Continuity as a Trace-Theoretic Substrate for Autonomous LLM Agents.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20057986}.
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20164155}. Available at \url{https://zenodo.org/records/20164155}.
+
+\bibitem{AlchourronGardenforsMakinson1985}
+C.~E.~Alchourr\'on, P.~G\"ardenfors, and D.~Makinson.
+\newblock On the logic of theory change: Partial meet contraction and revision functions.
+\newblock \emph{Journal of Symbolic Logic}, 50(2):510--530, 1985.
+\newblock \texttt{doi:10.2307/2274239}.
+
+\bibitem{DarwichePearl1997}
+A.~Darwiche and J.~Pearl.
+\newblock On the logic of iterated belief revision.
+\newblock \emph{Artificial Intelligence}, 89(1--2):1--29, 1997.
+\newblock \texttt{doi:10.1016/S0004-3702(96)00038-0}.
+
+\bibitem{Doyle1979TMS}
+J.~Doyle.
+\newblock A truth maintenance system.
+\newblock \emph{Artificial Intelligence}, 12(3):231--272, 1979.
+\newblock \texttt{doi:10.1016/0004-3702(79)90008-0}.
+
+\bibitem{Reiter1980Default}
+R.~Reiter.
+\newblock A logic for default reasoning.
+\newblock \emph{Artificial Intelligence}, 13(1--2):81--132, 1980.
+\newblock \texttt{doi:10.1016/0004-3702(80)90014-4}.
+
+\bibitem{Denning1976}
+D.~E.~Denning.
+\newblock A lattice model of secure information flow.
+\newblock \emph{Communications of the ACM}, 19(5):236--243, 1976.
+\newblock \texttt{doi:10.1145/360051.360056}.
+
+\bibitem{MyersLiskov1997}
+A.~C.~Myers and B.~Liskov.
+\newblock A decentralized model for information flow control.
+\newblock In \emph{Proceedings of the 16th ACM Symposium on Operating Systems Principles}, pages 129--142, 1997.
+\newblock \texttt{doi:10.1145/268998.266669}.
+
+\bibitem{SabelfeldMyers2003}
+A.~Sabelfeld and A.~C.~Myers.
+\newblock Language-based information-flow security.
+\newblock \emph{IEEE Journal on Selected Areas in Communications}, 21(1):5--19, 2003.
+\newblock \texttt{doi:10.1109/JSAC.2002.806121}.
+
+\bibitem{Green2007}
+T.~J.~Green, G.~Karvounarakis, and V.~Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the Twenty-Sixth ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, pages 31--40, 2007.
+\newblock \texttt{doi:10.1145/1265530.1265535}.
+
+\bibitem{Cheney2009}
+J.~Cheney, L.~Chiticariu, and W.-C. Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1(4):379--474, 2009.
+\newblock \texttt{doi:10.1561/1900000006}.
+
+\bibitem{Dawid1982}
+A.~P.~Dawid.
+\newblock The well-calibrated Bayesian.
+\newblock \emph{Journal of the American Statistical Association}, 77(379):605--610, 1982.
+
+\bibitem{NiculescuMizilCaruana2005}
+A.~Niculescu-Mizil and R.~Caruana.
+\newblock Predicting good probabilities with supervised learning.
+\newblock In \emph{Proceedings of the 22nd International Conference on Machine Learning}, pages 625--632, 2005.
+
+\bibitem{Guo2017Calibration}
+C.~Guo, G.~Pleiss, Y.~Sun, and K.~Q.~Weinberger.
+\newblock On calibration of modern neural networks.
+\newblock In \emph{Proceedings of the 34th International Conference on Machine Learning}, pages 1321--1330, 2017.
+
+\bibitem{Lewis2020RAG}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, V.~Karpukhin, N.~Goyal, H.~K\"uttler, M.~Lewis, W.~Yih, T.~Rockt\"aschel, S.~Riedel, and D.~Kiela.
+\newblock Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33, 2020.
+
+\bibitem{Packer2023MemGPT}
+C.~Packer, S.~Wooders, K.~Lin, V.~Fang, S.~G.~Patil, I.~Stoica, and J.~E.~Gonzalez.
+\newblock MemGPT: Towards LLMs as Operating Systems.
+\newblock arXiv preprint arXiv:2310.08560, 2023.
+
+\bibitem{Park2023GenerativeAgents}
+J.~S.~Park, J.~C.~O'Brien, C.~J.~Cai, M.~R.~Morris, P.~Liang, and M.~S.~Bernstein.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock \emph{Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology}, 2023.
+
+\bibitem{JohnsonHashtroudiLindsay1993}
+M.~K.~Johnson, S.~Hashtroudi, and S.~D.~Lindsay.
+\newblock Source Monitoring.
+\newblock \emph{Psychological Bulletin}, 114(1):3--28, 1993.
+
+\bibitem{Nader2000Reconsolidation}
+K.~Nader, G.~E.~Schafe, and J.~E.~LeDoux.
+\newblock Fear memories require protein synthesis in the amygdala for reconsolidation after retrieval.
+\newblock \emph{Nature}, 406(6797):722--726, 2000.
+\newblock \texttt{doi:10.1038/35021052}.
+
+\bibitem{Schiller2010Reconsolidation}
+D.~Schiller, M.-H.~Monfils, C.~M.~Raio, D.~C.~Johnson, J.~E.~LeDoux, and E.~A.~Phelps.
+\newblock Preventing the return of fear in humans using reconsolidation update mechanisms.
+\newblock \emph{Nature}, 463(7277):49--53, 2010.
+\newblock \texttt{doi:10.1038/nature08637}.
+
+\end{thebibliography}
+
+\end{document}
