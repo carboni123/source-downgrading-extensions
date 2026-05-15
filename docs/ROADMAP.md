@@ -96,6 +96,34 @@ multi-agent deployments. Concretely:
 
 **Module:** `fgm.extensions.label_transport`
 
+## E5 — Source decay  *(parallel branch; promoted from research note)*
+
+The four extensions above hold the `source` field still and enrich the
+valuation around it. Source decay adds the one operation that **moves**
+the source field — but only downward, and only under witness loss.
+
+When a record's inscription witness can no longer be verified (an
+attestation expires, an archive is lost, a provenance closure is
+corrupted), the record is not deleted. Its content and credibility
+persist; only the class it may route as is demoted. Source downgrading
+governs the integrity meet at *derivation* time; source decay governs a
+second meet at *witness-loss* time. Both are downward-only.
+
+**Invariants preserved/added:**
+
+* Downward-only source movement — decay never raises a class.
+* Credibility persistence — decay carries `chi`, it does not revise it.
+* Provenance extension, decay-event integrity (anchored append-only decay
+  log), and witness-loss justification.
+
+Origin: `references/Source_Decay_future_work.md`. Promoted to a draft on
+explicit request; it is the witness-loss counterpart of source
+downgrading rather than a fifth chain layer.
+
+**Module:** `fgm.extensions.source_decay`
+**Test scaffold:** `tests/extensions/test_source_decay.py`
+**Draft:** `papers/Source_Decay_draft.tex`
+
 ## Acceptance gates (shared)
 
 Every extension lands with:

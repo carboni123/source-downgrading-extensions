@@ -1,0 +1,420 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{specinvariant}{Specification Invariant}
+\newtheorem{threat}{Threat Model}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Decay}{\mathsf{Decay}}
+\newcommand{\Intervals}{\mathcal{I}}
+\newcommand{\Log}{\mathcal{L}}
+\newcommand{\DecayLog}{\mathcal{D}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+\newcommand{\decayop}{\ensuremath{\mathrm{decay}}}
+
+\title{Source Decay:\\
+Witness-Loss Demotion for Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Problem.} Source downgrading fixes a record's source class at inscription and forbids derivation from ever raising it. Time-varying credibility adds a revisable belief channel but leaves the source class immutable, and its audit replay rejects any record whose source or provenance witness can no longer be verified. That rejection is correct as an engineering safety contract, but it is the wrong model of how memory degrades: a human who forgets where a fact was learned does not delete the fact. The content persists, the felt credibility persists, and only the authority to claim a particular production channel is lost. The chain so far has no operation that re-inscribes a record at a lower source class when its inscription witness is lost.
+
+\noindent\textbf{Proposed rule.} This paper introduces \emph{source decay}: an attested operation $\Decay$ that demotes a record's source class when its inscription witness becomes unavailable. A decay event names the pre-decay class, a strictly lower post-decay class, a registered witness-loss reason, the witnessable residue, and an authorizing attestation; it is appended to an anchored, append-only decay log. Source downgrading governs the integrity meet at \emph{derivation} time; source decay governs a second meet at \emph{witness-loss} time. Both move the source class downward only. Together they make the lattice direction the only legal direction of source movement, regardless of cause.
+
+\noindent\textbf{Formal guarantee.} Relative to a registered decay-policy registry, a correct attestation contract, and an anchored decay log, the $\Decay$ operation constructs records satisfying six specification invariants: downward-only source movement, no laundering by decay, credibility persistence, provenance extension, decay-event integrity, and witness-loss justification, with the scalar valuation re-clipped to the post-decay class interval. These are well-formedness invariants of the decay rule under the stated contracts, not preservation theorems over arbitrary executions.
+
+\noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and an executable deterministic conformance fixture. The implementation under \path{src/fgm/extensions/source_decay.py} realizes the decay event, the decay operation, audit replay, and a ten-case fixture; the fixture uses dependency-free HMAC-SHA256 authenticators as a test double for the attestation contract. The central claim is:
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\centering
+source class is monotone under derivation and under witness loss alike; when the witness is lost the record demotes to the lowest still-witnessable class, never upward, never silently, with credibility carried intact.}}
+\end{center}
+\end{abstract}
+
+\medskip
+\noindent\textbf{Draft status.} This is an early \texttt{\_draft} manuscript. The deterministic conformance fixture in \path{src/fgm/extensions/source_decay.py} is implemented and exercised by \path{tests/extensions/test_source_decay.py}; a multi-seed perturbation sweep, a seeded mutation catalog, and committed JSON result summaries with a SHA-256 manifest are the remaining work before reclassification to \texttt{\_pre}. No empirical claim is made beyond the deterministic fixture.
+
+\medskip
+\noindent\textbf{Reproducibility artifacts.}
+\begin{itemize}
+\item \path{src/fgm/extensions/source_decay.py}
+\item \path{tests/extensions/test_source_decay.py}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, witness loss, memory decay, source monitoring, append-only logs, audit replay.
+
+\section{Introduction}
+\label{sec:intro}
+
+The source-downgrading chain establishes a writeback discipline for recursive memory. The foundation \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's source class is the meet of its contributors' classes capped by an operation ceiling. Per-record trust valuation \cite{Carboni2026PerRecord} refines that lattice with a scalar layer; time-varying credibility \cite{Carboni2026TimeVaryingCredibility} adds a revisable belief channel that source class is forbidden to track; context-dependent valuation \cite{Carboni2026ContextDependent} indexes the scalar by an authorized task context. Across all four layers, one field is deliberately held still: $\Source(r)$ is fixed at inscription and never moves.
+
+That immutability is correct for derivation. It is incomplete for the full lifecycle of a memory record. Consider the human-memory case that motivates this paper: \emph{``I believe this is true, but I no longer remember where I learned it.''} The first reading is that time-varying credibility already covers it --- its audit replay rejects any record whose source or provenance witness is missing, so the record becomes unusable. That is correct as an engineering safety contract: the system must not silently keep an old source label whose witness it can no longer verify. But it is the wrong model of how memory actually degrades. A human does not delete a memory when its source is forgotten. The content persists; the felt credibility persists; only the \emph{routing authority} --- the ability to claim ``I observed this myself'' --- is lost.
+
+The correct interpretation is that audit-replay rejection is a \emph{forcing function}, not an endpoint. It forbids the system from silently retaining the old class, and thereby forces the record into a demotion. The record continues to exist; what must change is the class it can legally route as. The chain so far does not formalize this transition. There is no operation that re-inscribes a record at a lower source class while preserving its credibility. This paper specifies that operation.
+
+\paragraph{Source decay as a second meet.}
+Source downgrading is a meet at derivation time: a derived record cannot exceed the integrity of its weakest contributor. Source decay is a meet at witness-loss time: a record cannot retain a class whose inscription witness it can no longer produce. Both are downward-only; both yield a record at no greater source class than before. Together they close the lattice direction --- source moves only downward, by either derivation or decay --- and neither can be used to raise a class.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A formal model of the decay event and the verified $\Decay$ operation (\S\ref{sec:operation}).
+\item An anchored, append-only decay log that makes retroactive decay observable (\S\ref{sec:decaylog}).
+\item Threat models for the ways decay could be abused to launder source, each paired with the check that makes it observable (\S\ref{sec:threats}).
+\item An audit-replay regime and six specification invariants for the decay rule (\S\ref{sec:audit}--\S\ref{sec:properties}).
+\item An executable deterministic conformance fixture with five accepted case families and five negative controls (\S\ref{sec:evaluation}).
+\end{enumerate}
+
+\section{Background and Scope}
+\label{sec:background}
+
+\subsection{Prerequisites from the chain}
+\label{sec:prereq}
+
+Source decay reuses three structures from the prior chain and adds one operation. The structures, stated self-containedly:
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Source order.} A finite set of source classes carries a total integrity order $\preceq$; the default deployment chain is $\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext$. Source downgrading guarantees a derived record's class never exceeds the meet of its contributors.
+\item \textbf{Scalar interval policy.} A per-class interval $\Intervals(s)=[\ell_s,u_s]$ assigns each class a sub-interval of $[0,1]$ with $u_a\le\ell_b$ whenever $a\prec b$; a record's scalar $\tau(r)$ lies in $\Intervals(\Source(r))$ \cite{Carboni2026PerRecord}.
+\item \textbf{Credibility and the anchored log.} A revisable credibility scalar $\chi_t(r)\in[0,1]$ is the fold of an append-only, attested, registry-anchored log; source class is forbidden to track it \cite{Carboni2026TimeVaryingCredibility}. Source decay borrows this log machinery wholesale: the decay log is a sibling of the credibility log, with the same anchoring and attestation contract.
+\end{enumerate}
+This paper does not re-prove any of the above. It treats them as the substrate the $\Decay$ operation acts on.
+
+\subsection{What source decay is not}
+\label{sec:non-claims}
+
+\begin{enumerate}
+\item It is not a belief-revision mechanism. Credibility movement remains the domain of time-varying credibility. Decay moves source, not credibility, and it carries $\chi_t$ unchanged.
+\item It is not a deletion mechanism. A decayed record stays in storage and remains useful; only its routing authority is lowered.
+\item It is not a way to raise a class. The lattice direction is strictly downward. A decay event whose post-decay class is at or above the pre-decay class is inadmissible.
+\item It is not a content-correctness check. Decay says nothing about whether the content is true. A decayed external record may still be perfectly accurate; it simply can no longer attest to its own production channel.
+\item All formal results are for finite total integrity chains, as in \cite{Carboni2026SourceDowngrading}.
+\end{enumerate}
+
+\section{The Decay Operation}
+\label{sec:operation}
+
+\subsection{The decay event}
+
+\begin{definition}[Decay event]
+\label{def:event}
+A decay event is a tuple
+\[
+\delta = \bigl(\,t,\;\mathrm{id}(r_{\mathrm{pre}}),\;s_{\mathrm{pre}},\;s_{\mathrm{post}},\;\rho,\;w,\;A,\;h_{\mathrm{prior}},\;\sigma\,\bigr),
+\]
+where $t$ is the event time, $\mathrm{id}(r_{\mathrm{pre}})$ the pre-decay record, $s_{\mathrm{pre}}=\Source(r_{\mathrm{pre}})$, $s_{\mathrm{post}}$ the proposed post-decay class, $\rho$ a witness-loss reason drawn from a registered enumeration, $w$ the \emph{witness state} recording what remains witnessable about the pre-decay source, $A$ the authorizing authority, $h_{\mathrm{prior}}$ the decay-log head the event extends, and $\sigma$ an attestation by $A$ over the canonical serialization of the preceding fields.
+\end{definition}
+
+The registered reason enumeration is \texttt{witness\_corruption}, \texttt{attestation\_expiry}, \texttt{archive\_loss}, \texttt{policy\_revocation}, and \texttt{temporal\_decay}; a deployment may register more, but a reason outside the registry is a witness-loss-justification failure (\S\ref{sec:properties}). The witness state $w$ is the load-bearing safety field: it fixes the highest class the record may legally decay to. A record whose recall channel is still witnessed may decay no lower than necessary but no higher than $\react$; a record with only its content surviving cannot claim a recall channel and is capped at $\infer$.
+
+\subsection{The decay-policy registry}
+
+\begin{definition}[Decay policy]
+\label{def:policy}
+A local decay policy fixes the registered reason enumeration, the per-class interval policy $\Intervals$, the \emph{witness ceiling} $\widehat{w}\colon w \mapsto s$ mapping each witness state to the highest admissible post-decay class, and an attestation-key registry. Its content hash is registered in an immutable decay-policy registry, the sibling of the credibility-policy registry of \cite{Carboni2026TimeVaryingCredibility}.
+\end{definition}
+
+The witness ceiling is the decay-side analogue of the operation ceiling $\beta(o)$ of source downgrading. The foundation caps a derived record by the operation that produced it; source decay caps a demoted record by what its surviving witness can still support. Table~\ref{tab:targets} lists representative trigger-to-target choices; they are deployment-policy artifacts, registered, not hard-coded.
+
+\begin{table}[t]
+\centering
+\caption{Representative witness-loss triggers and the post-decay class they justify. These are registered deployment-policy choices, not theorems.}
+\label{tab:targets}
+\begin{tabular}{@{}p{0.52\linewidth}p{0.40\linewidth}@{}}
+\toprule
+Trigger & Post-decay class $s_{\mathrm{post}}$ \\
+\midrule
+External-channel attestation expired, recall still witnessed & $\react$ \\
+\addlinespace
+Tool-channel revoked after key rotation, recall still witnessed & $\react$ \\
+\addlinespace
+Source classifier rejects the record on re-verification & $\infer$ \\
+\addlinespace
+Provenance closure corrupted; only content survives & $\infer$ \\
+\addlinespace
+Sufficient time without re-attestation & policy-defined ($\react$ after $T_1$, $\infer$ after $T_2$) \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{The operation}
+
+\begin{definition}[Decay]
+\label{def:decay}
+The operation $\Decay(r_{\mathrm{pre}},\delta)$ under a decay policy produces a post-decay record $r_{\mathrm{post}}$ or rejects the event. Let $\widehat{w}$ be the policy witness ceiling. The event is admissible when all of the following hold:
+\begin{enumerate}[leftmargin=1.4em]
+\item \emph{Record and source match.} $\mathrm{id}(r_{\mathrm{pre}})$ and $s_{\mathrm{pre}}$ name the record and its current class.
+\item \emph{Attestation.} $\sigma$ verifies under the key registered for $A$, over the canonical event serialization.
+\item \emph{Downward-only.} $s_{\mathrm{post}}\prec s_{\mathrm{pre}}$ strictly: not above, not equal.
+\item \emph{Witness justification.} $\rho$ is in the registered reason enumeration and $s_{\mathrm{post}}\preceq\widehat{w}(w)$.
+\end{enumerate}
+On admission, $r_{\mathrm{post}}$ is inscribed with
+\[
+\Source(r_{\mathrm{post}})=s_{\mathrm{post}},\quad
+\Prov(r_{\mathrm{post}})=\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\},\quad
+\chi_0(r_{\mathrm{post}})=\chi_t(r_{\mathrm{pre}}),
+\]
+the scalar re-clipped to the post-decay interval, $\tau(r_{\mathrm{post}})=\min\bigl(\tau(r_{\mathrm{pre}}),\,u_{s_{\mathrm{post}}}\bigr)$, and a fresh identity carrying a \texttt{decayed\_from} link to $r_{\mathrm{pre}}$. The decay event is appended to the decay log. If any admissibility condition fails, no decayed record is produced.
+\end{definition}
+
+Decay is itself a kind of derivation: it extends the provenance closure rather than shortening it, and the pre-decay record is retained --- marked withdrawn so descendants can still resolve it for audit --- rather than deleted. The scalar re-clip is the per-record-valuation analogue of the class demotion: trust decays with the class, and a scalar that was valid for the higher class clips down to the new interval's ceiling. It cannot rise; $\min$ with $u_{s_{\mathrm{post}}}$ guarantees this because $u_{s_{\mathrm{post}}}\le u_{s_{\mathrm{pre}}}$.
+
+\section{The Decay Log}
+\label{sec:decaylog}
+
+Decay events are committed to an append-only \emph{decay log} $\DecayLog(r)$, anchored against the local policy registry exactly as the credibility log of \cite{Carboni2026TimeVaryingCredibility} is. Each event commits to the prior log head $h_{\mathrm{prior}}$; the new head is the hash of the prior head together with the event identity. A retroactive edit --- rewriting $s_{\mathrm{pre}}$ after the fact, reordering events, or deleting a decay --- changes a downstream head and is detected by audit replay as a log-integrity failure.
+
+The decay log is kept \emph{separate} from the credibility log rather than merged into it. The separation preserves the chain's load-bearing invariant that credibility events never touch source: credibility events fold into $\chi_t$, decay events move $\Source$, and keeping the two logs distinct keeps each replay independent and each invariant local. The cost is a second anchored log per record; the benefit is that a reader auditing source movement never has to filter credibility events out of the trace.
+
+\section{Threat Models}
+\label{sec:threats}
+
+Four ways a decay mechanism could be abused, each paired with the check that makes it observable.
+
+\begin{threat}[Laundering by upward decay]
+\label{th:upward}
+An operator submits a decay event with $s_{\mathrm{post}}\succ s_{\mathrm{pre}}$, using the decay channel to \emph{raise} a record's class.
+
+\emph{Audit observation.} The downward-only admissibility check (Definition~\ref{def:decay}.3) rejects the event; audit replay rejects any committed event with $s_{\mathrm{post}}\succeq s_{\mathrm{pre}}$.
+\end{threat}
+
+\begin{threat}[Horizontal relabel disguised as decay]
+\label{th:horizontal}
+An event with $s_{\mathrm{post}}=s_{\mathrm{pre}}$ is submitted as a decay. It moves no integrity but launders a relabel through the decay channel.
+
+\emph{Audit observation.} The strict inequality in Definition~\ref{def:decay}.3 rejects equality; a horizontal move is not a decay and must be handled, if at all, as an explicit relabel outside this operation.
+\end{threat}
+
+\begin{threat}[Silent or retroactive decay]
+\label{th:silent}
+A decay is applied without an attested event, or a committed event's $s_{\mathrm{pre}}$ is rewritten after the fact to fabricate a different decay history.
+
+\emph{Audit observation.} The attestation check (Definition~\ref{def:decay}.2) rejects unattested events; the anchored decay log (\S\ref{sec:decaylog}) makes any retroactive edit a log-head mismatch under replay.
+\end{threat}
+
+\begin{threat}[Witness-state inflation]
+\label{th:witness}
+An event claims a post-decay class higher than its surviving witness supports --- decaying to $\react$ while declaring that only the content survives.
+
+\emph{Audit observation.} The witness-justification check (Definition~\ref{def:decay}.4) rejects any event with $s_{\mathrm{post}}\not\preceq\widehat{w}(w)$. The witness state and the post-decay class must agree.
+\end{threat}
+
+\paragraph{Out of scope.} Decay does not defend against a compromised decay-policy registry or attestation authority; those are the trusted-computing-base components the guarantees are stated relative to. It also makes no claim about content correctness (\S\ref{sec:non-claims}).
+
+\section{Audit Replay}
+\label{sec:audit}
+
+\begin{definition}[Decay audit replay]
+\label{def:audit-replay}
+Given a decayed record $r_{\mathrm{post}}$ produced from $r_{\mathrm{pre}}$ under event $\delta$, audit replay re-verifies, against the trusted decay-policy registry and decay log:
+\begin{enumerate}[leftmargin=1.4em]
+\item the attestation $\sigma$ verifies under $A$'s registered key;
+\item the recorded decay-log head equals the recomputed head from $h_{\mathrm{prior}}$ and the event identity;
+\item $\Source(r_{\mathrm{post}})\prec s_{\mathrm{pre}}$ strictly, and $\Source(r_{\mathrm{post}})\ne s_{\mathrm{pre}}$;
+\item $\chi$ recorded on $r_{\mathrm{post}}$ equals $\chi_t(r_{\mathrm{pre}})$;
+\item $\{\mathrm{id}(r_{\mathrm{pre}})\}\cup\Prov(r_{\mathrm{pre}})\subseteq\Prov(r_{\mathrm{post}})$;
+\item $\rho$ is registered and $\Source(r_{\mathrm{post}})\preceq\widehat{w}(w)$;
+\item $\tau(r_{\mathrm{post}})\in\Intervals(\Source(r_{\mathrm{post}}))$ and $\tau(r_{\mathrm{post}})\le\tau(r_{\mathrm{pre}})$.
+\end{enumerate}
+A decayed record passes audit replay iff all seven checks pass.
+\end{definition}
+
+The checks are deliberately separable, so each threat model of \S\ref{sec:threats} is individually observable: Threat~\ref{th:upward} and Threat~\ref{th:horizontal} by check~3, Threat~\ref{th:silent} by checks~1--2, Threat~\ref{th:witness} by check~6.
+
+\section{Properties}
+\label{sec:properties}
+
+The decay operation constructs records satisfying the following specification invariants. As in \cite{Carboni2026TimeVaryingCredibility}, they are stated as contract entailments: if the decay-policy registry, attestation contract, and anchored log satisfy their contracts, a record admitted by $\Decay$ is bounded as claimed. They are not preservation theorems over arbitrary transition systems.
+
+\begin{specinvariant}[Downward-only source movement]
+\label{inv:downward}
+$\Source(r_{\mathrm{post}})\prec\Source(r_{\mathrm{pre}})$ strictly. The decay operation can never raise the source class.
+\end{specinvariant}
+
+\begin{specinvariant}[No laundering by decay]
+\label{inv:nolaunder}
+A decay event with $s_{\mathrm{post}}=s_{\mathrm{pre}}$ is a static admissibility failure, and one with $s_{\mathrm{post}}\succ s_{\mathrm{pre}}$ is inadmissible. Decay cannot be used to escape an unfavorable class or to relabel horizontally; this is the security reading of Specification Invariant~\ref{inv:downward}.
+\end{specinvariant}
+
+\begin{specinvariant}[Credibility persistence]
+\label{inv:cred}
+$\chi_0(r_{\mathrm{post}})=\chi_t(r_{\mathrm{pre}})$. Decay preserves the current credibility scalar; it is not a belief-revision event. Credibility may move afterward, but only through the time-varying-credibility layer's own attested update events.
+\end{specinvariant}
+
+\begin{specinvariant}[Provenance extension]
+\label{inv:prov}
+$\Prov(r_{\mathrm{post}})\supseteq\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\}$. Decay lengthens the provenance chain; it never shortens it.
+\end{specinvariant}
+
+\begin{specinvariant}[Decay-event integrity]
+\label{inv:integrity}
+Every decay event is attested and appended to the anchored decay log. Retroactive decay --- rewriting $s_{\mathrm{pre}}$, reordering, or deleting events --- is observable as a log-head mismatch under audit replay.
+\end{specinvariant}
+
+\begin{specinvariant}[Witness-loss justification]
+\label{inv:witness}
+The reason $\rho$ resolves in the registered enumeration, and the post-decay class respects the witness ceiling: $\Source(r_{\mathrm{post}})\preceq\widehat{w}(w)$. A record cannot decay to a class its surviving witness does not support.
+\end{specinvariant}
+
+\begin{property}[Scalar re-clipping]
+\label{prop:reclip}
+$\tau(r_{\mathrm{post}})=\min\bigl(\tau(r_{\mathrm{pre}}),u_{s_{\mathrm{post}}}\bigr)\in\Intervals(s_{\mathrm{post}})$ and $\tau(r_{\mathrm{post}})\le\tau(r_{\mathrm{pre}})$. Because $s_{\mathrm{post}}\prec s_{\mathrm{pre}}$ implies $u_{s_{\mathrm{post}}}\le u_{s_{\mathrm{pre}}}$, the scalar decays with the class and never rises.
+\end{property}
+
+\noindent The asymmetry mirrors time-varying credibility: just as credibility moves under attested events but never silently, source moves under attested decay events but only downward.
+
+\section{Worked Example}
+\label{sec:walkthrough}
+
+A record originates as a direct external observation: $r_0$ with $\Source(r_0)=\ext$, $\tau(r_0)=0.95$, $\chi_t(r_0)=0.80$.
+
+\emph{First decay.} The external channel's attestation expires, but the system still witnesses that it recalled the record; the witness state is \emph{recall-witnessed}, whose ceiling is $\react$. A decay event with $\rho=\textsf{attestation\_expiry}$, $s_{\mathrm{pre}}=\ext$, $s_{\mathrm{post}}=\react$ is attested and committed. The result is $r_1$: $\Source(r_1)=\react$, $\tau(r_1)=\min(0.95,u_{\react})=0.75$, $\chi_0(r_1)=0.80$, $\Prov(r_1)=\{\mathrm{id}(r_0)\}$.
+
+\emph{Second decay.} Later, the provenance store that recorded the recall is itself lost; only the content survives, so the witness state is \emph{content-only}, ceiling $\infer$. A second event with $\rho=\textsf{archive\_loss}$, $s_{\mathrm{pre}}=\react$, $s_{\mathrm{post}}=\infer$ is committed, chained to the first event's log head. The result is $r_2$: $\Source(r_2)=\infer$, $\tau(r_2)=\min(0.75,u_{\infer})=0.60$, $\chi_0(r_2)=0.80$.
+
+Across both decays the content never changes and the credibility scalar $0.80$ is carried intact; only the routing authority falls, $\ext\to\react\to\infer$, each step attested and each step recorded in a log a later auditor can replay. The record now routes as an inference --- ``I believe this, but I can no longer claim I observed it'' --- which is exactly the human-memory phenomenon the operation is designed to model.
+
+\section{Executable Conformance Evidence}
+\label{sec:evaluation}
+
+\paragraph{What this evidence shows.} The deterministic fixture in \path{src/fgm/extensions/source_decay.py}, exercised by \path{tests/extensions/test_source_decay.py}, validates that the implementation enforces the specified admissibility checks and that each negative control fails in the predicted way. It is implementation-versus-specification conformance evidence and nothing more: it is not a benchmark of deployment robustness, attestation-scheme strength, or operation under load. The attestation contract is exercised through a dependency-free HMAC-SHA256 authenticator, exactly as the label-transport fixture is; deployment public-key attestation is a compatible strengthening, not a measured result.
+
+\paragraph{Fixture.} The fixture has ten cases: five accepted families and five negative controls.
+\begin{itemize}[leftmargin=1.4em]
+\item \emph{Accepted:} attestation-expiry decay ($\ext\to\react$), archive-loss decay ($\tool\to\infer$), temporal decay ($\ext\to\react$), credibility-carry ($\tool\to\react$ with the credibility scalar checked equal across the decay), and provenance-corruption decay ($\react\to\infer$).
+\item \emph{Negative controls:} upward decay ($\react\to\tool$), horizontal relabel ($\infer\to\infer$), silent decay (tampered attestation), witness-state inflation (decay to $\react$ under a content-only witness), and unregistered reason.
+\end{itemize}
+Under the proposed decay policy --- every guard enabled --- the five accepted cases are admitted with zero accepted-record invariant violations, and the five negative controls are each rejected at their predicted check: \texttt{upward\_decay}, \texttt{horizontal\_relabel}, \texttt{event\_integrity}, and twice \texttt{witness\_justification}. The conformance summary reports zero false acceptances, zero false rejections, and zero accepted-record violations.
+
+\paragraph{Pending.} A multi-seed perturbation sweep, a seeded mutation catalog disabling one guard at a time, and committed JSON result summaries with a SHA-256 reproduction manifest --- the conformance regime the other chain manuscripts carry --- are the remaining work before this manuscript moves from \texttt{\_draft} to \texttt{\_pre}.
+
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+\subsection{Descendant records}
+
+When $r$ decays, records already derived from $r$ were inscribed under the source-downgrading meet using $r$'s \emph{then-current} class. This manuscript does not retroactively re-inscribe those descendants. The justification is consistency with the append-only discipline: a descendant was validly derived under a witness that was present at its inscription time, and decay is a forward-only event that does not invalidate past valid inscriptions --- the same stance the credibility layer takes when a record used as evidence later decays \cite{Carboni2026TimeVaryingCredibility}. A deployment that wants eager descendant re-inscription may run it as an opt-in pass; the specification does not require it, and requiring it would make every decay event trigger a recomputation of the descendant closure. Lazy re-inscription --- a descendant re-derives under current contributor classes only when it is itself re-derived --- is the recommended middle ground and is left to future work.
+
+\subsection{What the operation does not do}
+
+Decay is operator- or policy-triggered; this paper does not specify automated trigger detection (clock-based temporal decay, attestation-expiry monitors). Automated triggers are compatible but each must emit an individually attested event --- there is no unattested decay. Decay also does not adjudicate content correctness, and it does not interact with cross-agent transport: a record that decays locally and is then exported carries its decayed class, but the transport boundary itself is the subject of a separate layer.
+
+\section{Connection to Biological Memory}
+\label{sec:biological}
+
+Each layer of the chain maps to a recognizable memory phenomenon, and source decay completes the set. The mapping is design intuition, not evidence; the technical contribution does not depend on it.
+
+\begin{table}[t]
+\centering
+\caption{The four source-axis layers and the memory phenomenon each one models. The analogy motivates the design; it is not a cognitive-science result the paper proves.}
+\label{tab:memory}
+\begin{tabular}{@{}p{0.30\linewidth}p{0.62\linewidth}@{}}
+\toprule
+Layer & Memory phenomenon \\
+\midrule
+Source downgrading & ``I can only call this an inference, not an observation, because one of the premises was a guess.'' \\
+\addlinespace
+Time-varying credibility & ``I used to believe this strongly; now I do not, because of what I learned later.'' \\
+\addlinespace
+Per-record valuation & ``Some of my external memories are clearer than others; not all observations are equal.'' \\
+\addlinespace
+Source decay & ``I believe this, but I no longer remember where I learned it.'' \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+Source decay gives the last row a concrete mechanism rather than a directional gesture. The source-monitoring literature documents that humans routinely lose the ``who told me / how I came to know it'' tag while retaining content and confidence \cite{JohnsonHashtroudiLindsay1993,Loftus2005Misinformation}; constructive-memory accounts make the same point about the reconstructive character of recall \cite{SchacterAddis2007}. The decay operation is the engineered counterpart of that tag loss --- but with a discipline biological memory lacks: the demotion is explicit, attested, downward-only, and audit-replayable. A brain loses source tags under cognitive load and cannot say when; a memory system that implements source decay loses them only through a logged event a later auditor can replay. As with the analogy in the time-varying-credibility manuscript, the cognitive-science work is cited as motivation, not as a result this paper establishes.
+
+\section{Future Work}
+\label{sec:future}
+
+\paragraph{Conformance hardening.} A multi-seed perturbation sweep, a seeded mutation catalog, and committed JSON summaries with a reproduction manifest, matching the regime of the other chain manuscripts.
+
+\paragraph{Descendant propagation.} A lazy descendant re-inscription rule --- re-deriving a descendant under current contributor classes at its next re-derivation --- with a cost model, so that decay propagation does not require an eager closure recomputation.
+
+\paragraph{Automated triggers.} Clock-based temporal decay and attestation-expiry monitors that emit individually attested decay events, with the trigger logic itself made auditable.
+
+\paragraph{Re-inscription identity.} This paper assigns a decayed record a fresh identity with a \texttt{decayed\_from} link. Whether some deployments instead want identity continuity --- ``the same memory, just less certain'' --- and how that interacts with append-only storage deserves dedicated treatment.
+
+\paragraph{The unified model.} With source downgrading, per-record valuation, time-varying credibility, context-dependent valuation, and source decay each specified independently, a combined manuscript can integrate the four source-axis layers under one model and one audit-replay regime.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Source downgrading holds the source field still under derivation. Source decay is what happens when the witness for that field is lost: not deletion, not silent retention, but an attested, downward-only demotion to the lowest class the surviving witness still supports, with content and credibility carried intact. The two operations together make the integrity lattice direction the only legal direction of source movement --- by derivation or by decay, source moves only downward, and never silently. The headline is the small one: a record can forget where it came from without forgetting what it is, provided the forgetting is itself inscribed.
+
+\begin{thebibliography}{9}
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: An Inscription-Integrity Invariant for Derived Memory Records.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20164155}.
+
+\bibitem{Carboni2026PerRecord}
+D.~F.~Carboni.
+\newblock Per-Record Trust Valuation: Scalar Integrity Bounds for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVaryingCredibility}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026ContextDependent}
+D.~F.~Carboni.
+\newblock Context-Dependent Integrity Valuation: A Fixed-Context Integrity Meet for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{JohnsonHashtroudiLindsay1993}
+M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.
+\newblock Source monitoring.
+\newblock \emph{Psychological Bulletin}, 114(1):3--28, 1993.
+\newblock \texttt{doi:10.1037/0033-2909.114.1.3}.
+
+\bibitem{Loftus2005Misinformation}
+E.~F.~Loftus.
+\newblock Planting misinformation in the human mind: A 30-year investigation of the malleability of memory.
+\newblock \emph{Learning \& Memory}, 12(4):361--366, 2005.
+\newblock \texttt{doi:10.1101/lm.94705}.
+
+\bibitem{SchacterAddis2007}
+D.~L.~Schacter and D.~R.~Addis.
+\newblock The cognitive neuroscience of constructive memory: remembering the past and imagining the future.
+\newblock \emph{Philosophical Transactions of the Royal Society B}, 362(1481):773--786, 2007.
+\newblock \texttt{doi:10.1098/rstb.2007.2087}.
+
+\end{thebibliography}
+
+\end{document}

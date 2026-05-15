@@ -10,6 +10,7 @@ EXTENSION_MODULES = [
     "fgm.extensions.time_varying_credibility",
     "fgm.extensions.context_dependent_valuation",
     "fgm.extensions.label_transport",
+    "fgm.extensions.source_decay",
 ]
 
 
