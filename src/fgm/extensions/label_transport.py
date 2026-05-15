@@ -53,6 +53,35 @@ DEFAULT_POLICY_HASH = "source-downgrading-import-policy-v1"
 DEFAULT_CREDIBILITY_FALLBACK = 0.50
 LABEL_TRANSPORT_METADATA_KEY = "label_transport"
 
+
+class ImportStatus:
+    """Typed outcome of a verified-import attempt.
+
+    ``REJECTED`` and ``SOURCE_UNCERTAIN_QUARANTINE`` carry no verified
+    import record (the latter retains the payload as source-uncertain
+    content). The three ``VERIFIED_*`` statuses each carry a
+    locally-inscribed record whose source label and scalar are bounded by
+    the issuer-meet; they differ only in which auxiliary attestation was
+    resolved versus replaced by an explicit fallback. When more than one
+    fallback fires the status names the most-degraded branch
+    (context default outranks credibility fallback); the per-branch truth
+    is always available field-by-field in the :class:`ImportAudit`.
+    """
+
+    REJECTED = "rejected"
+    SOURCE_UNCERTAIN_QUARANTINE = "source_uncertain_quarantine"
+    VERIFIED_FULL = "verified_full"
+    VERIFIED_WITH_CREDIBILITY_FALLBACK = "verified_with_credibility_fallback"
+    VERIFIED_WITH_CONTEXT_DEFAULT = "verified_with_context_default"
+
+
+# Re-export modes for an already-imported record. ``transparent`` preserves the
+# prior verified-import audit event in the re-exported envelope so a downstream
+# importer can audit the earlier hop; ``issuer_reset`` strips it, so the chain
+# resets to "trust the re-exporting issuer's signed export."
+EXPORT_TRANSPARENT = "transparent"
+EXPORT_ISSUER_RESET = "issuer_reset"
+
 SOURCE_ORDER: Tuple[str, ...] = (
     SOURCE_FABRICATED,
     SOURCE_SIMULATION,
@@ -222,6 +251,7 @@ class ImportResult:
 
     record: Optional[MemoryRecord]
     audit: ImportAudit
+    status: str = ImportStatus.REJECTED
 
 
 @dataclass(frozen=True)
@@ -306,8 +336,29 @@ def create_envelope(
     context_id: Optional[str] = None,
     context_policy_hash: Optional[str] = None,
     direct_contributors: Optional[Sequence[str]] = None,
+    export_mode: str = EXPORT_TRANSPARENT,
 ) -> ProvenanceEnvelope:
-    """Create and authenticate a provenance envelope."""
+    """Create and authenticate a provenance envelope.
+
+    ``export_mode`` controls re-export of an already-imported record. Under
+    ``EXPORT_TRANSPARENT`` (default) the prior verified-import audit event is
+    carried in the wrapped record's metadata, so a downstream importer can
+    audit the earlier hop and the composition proposition's recursive import
+    witness hypothesis is satisfied. Under ``EXPORT_ISSUER_RESET`` that audit
+    event is stripped, and the chain resets to the re-exporting issuer's
+    signed export only.
+    """
+    if export_mode not in (EXPORT_TRANSPARENT, EXPORT_ISSUER_RESET):
+        raise ValueError(f"unknown export_mode {export_mode!r}")
+    if export_mode == EXPORT_ISSUER_RESET and LABEL_TRANSPORT_METADATA_KEY in record.metadata:
+        record = replace(
+            record,
+            metadata={
+                key: value
+                for key, value in record.metadata.items()
+                if key != LABEL_TRANSPORT_METADATA_KEY
+            },
+        )
     envelope = ProvenanceEnvelope(
         record=record,
         issuer=issuer,
@@ -436,7 +487,16 @@ def verified_import(
         metadata=metadata,
     )
     audit = audit_imported_record(imported, envelope, policy)
-    return ImportResult(imported if audit.accepted_by_policy else None, audit)
+    lt = metadata[LABEL_TRANSPORT_METADATA_KEY]
+    status = _import_status(
+        accepted=audit.accepted_by_policy,
+        on_unverified=policy.on_unverified,
+        credibility_status=lt["credibility"]["status"],
+        context_status=lt["context"]["status"],
+    )
+    return ImportResult(
+        imported if audit.accepted_by_policy else None, audit, status
+    )
 
 
 def audit_imported_record(
@@ -666,6 +726,27 @@ def envelope_id(envelope: ProvenanceEnvelope) -> str:
 
 def imported_record_id(envelope: ProvenanceEnvelope) -> str:
     return f"imp_{envelope.issuer}_{envelope.record.record_id}_{envelope_id(envelope)[:10]}"
+
+
+def carries_recursive_import_witness(envelope: ProvenanceEnvelope) -> bool:
+    """Return True if the wrapped record carries a prior verified-import event.
+
+    A record re-exported under :data:`EXPORT_TRANSPARENT` keeps the earlier
+    import-audit event (the prior envelope id, the class and scalar caps, and
+    the translation policy hash). That is exactly the recursive import witness
+    hypothesis the composition proposition depends on: a third agent can audit
+    the earlier hop rather than trusting only the re-exporting issuer. A record
+    re-exported under :data:`EXPORT_ISSUER_RESET` does not carry it.
+    """
+    lt = envelope.record.metadata.get(LABEL_TRANSPORT_METADATA_KEY)
+    if not isinstance(lt, Mapping):
+        return False
+    return (
+        lt.get("status") == "verified_import"
+        and "envelope_id" in lt
+        and "class_cap" in lt
+        and "translation_policy_hash" in lt
+    )
 
 
 def make_label_transport_fixture(
@@ -1163,6 +1244,25 @@ def _hard_failure(
     return None
 
 
+def _import_status(
+    *,
+    accepted: bool,
+    on_unverified: str,
+    credibility_status: str,
+    context_status: str,
+) -> str:
+    """Classify an import outcome into a typed :class:`ImportStatus`."""
+    if not accepted:
+        if on_unverified == "reject":
+            return ImportStatus.REJECTED
+        return ImportStatus.SOURCE_UNCERTAIN_QUARANTINE
+    if context_status == "default_with_foreign_annotation":
+        return ImportStatus.VERIFIED_WITH_CONTEXT_DEFAULT
+    if credibility_status == "foreign_fallback":
+        return ImportStatus.VERIFIED_WITH_CREDIBILITY_FALLBACK
+    return ImportStatus.VERIFIED_FULL
+
+
 def _failed_import(
     envelope: ProvenanceEnvelope,
     policy: ImportPolicy,
@@ -1173,6 +1273,12 @@ def _failed_import(
     class_cap: Optional[str] = None,
     scalar_cap: Optional[float] = None,
 ) -> ImportResult:
+    status = _import_status(
+        accepted=False,
+        on_unverified=policy.on_unverified,
+        credibility_status="",
+        context_status="",
+    )
     audit = ImportAudit(
         accepted_by_policy=False,
         reason=reason,
@@ -1193,7 +1299,7 @@ def _failed_import(
         scalar_cap=scalar_cap,
     )
     if policy.on_unverified != "quarantine":
-        return ImportResult(None, audit)
+        return ImportResult(None, audit, status)
     quarantine = replace(
         envelope.record,
         record_id=f"quarantine_{envelope.issuer}_{envelope.record.record_id}",
@@ -1209,7 +1315,7 @@ def _failed_import(
             },
         },
     )
-    return ImportResult(quarantine, audit)
+    return ImportResult(quarantine, audit, status)
 
 
 def _import_metadata(
@@ -1432,11 +1538,14 @@ __all__ = [
     "DEFAULT_KEY_REGISTRY",
     "DEFAULT_POLICY_HASH",
     "DEFAULT_TAXONOMY_ID",
+    "EXPORT_ISSUER_RESET",
+    "EXPORT_TRANSPARENT",
     "LABEL_TRANSPORT_METADATA_KEY",
     "SOURCE_ORDER",
     "ImportAudit",
     "ImportPolicy",
     "ImportResult",
+    "ImportStatus",
     "LabelTransportCase",
     "LabelTransportObservation",
     "LabelTransportReport",
@@ -1447,6 +1556,7 @@ __all__ = [
     "audit_imported_record",
     "canonical_envelope_payload",
     "canonical_test_vectors",
+    "carries_recursive_import_witness",
     "compare_label_transport_policies",
     "create_envelope",
     "envelope_id",

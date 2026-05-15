@@ -9,9 +9,13 @@ from fgm.core import SOURCE_FABRICATED, SOURCE_SIMULATION
 from fgm.extensions.label_transport import (
     DEFAULT_KEY_REGISTRY,
     DEFAULT_TAXONOMY_ID,
+    EXPORT_ISSUER_RESET,
+    EXPORT_TRANSPARENT,
     ImportPolicy,
+    ImportStatus,
     TranslationPolicy,
     canonical_test_vectors,
+    carries_recursive_import_witness,
     compare_label_transport_policies,
     create_envelope,
     import_record,
@@ -20,6 +24,7 @@ from fgm.extensions.label_transport import (
     record_tau,
     run_label_transport_multiseed,
     verified_import,
+    verify,
 )
 
 
@@ -239,6 +244,73 @@ def test_multiseed_proposed_rule_holds_under_tau_perturbation() -> None:
 
     for metric in PASS_METRICS:
         assert report.max[metric] == 0.0, metric
+
+
+def test_import_results_carry_typed_statuses() -> None:
+    cases = {case.case_id: case for case in make_label_transport_fixture()}
+
+    accepted_statuses = {
+        ImportStatus.VERIFIED_FULL,
+        ImportStatus.VERIFIED_WITH_CREDIBILITY_FALLBACK,
+        ImportStatus.VERIFIED_WITH_CONTEXT_DEFAULT,
+    }
+    expected = {
+        "valid_import": ImportStatus.VERIFIED_FULL,
+        "credibility_fallback": ImportStatus.VERIFIED_WITH_CREDIBILITY_FALLBACK,
+        "context_fallback": ImportStatus.VERIFIED_WITH_CONTEXT_DEFAULT,
+        "label_promotion_tamper": ImportStatus.REJECTED,
+        "missing_translation": ImportStatus.REJECTED,
+    }
+    for case_id, status in expected.items():
+        result = verified_import(cases[case_id].envelope, cases[case_id].policy)
+        assert result.status == status, case_id
+        if status in accepted_statuses:
+            assert result.record is not None and result.audit.accepted_by_policy
+        else:
+            assert result.record is None and not result.audit.accepted_by_policy
+
+    # A non-rejecting policy reclassifies hard-failure payloads as
+    # source-uncertain quarantine rather than a verified import.
+    tampered = cases["label_promotion_tamper"]
+    quarantine = verified_import(
+        tampered.envelope, replace(tampered.policy, on_unverified="quarantine")
+    )
+    assert quarantine.status == ImportStatus.SOURCE_UNCERTAIN_QUARANTINE
+    assert not quarantine.audit.accepted_by_policy
+
+
+def test_export_mode_controls_recursive_import_witness() -> None:
+    case = next(c for c in make_label_transport_fixture() if c.case_id == "valid_import")
+    imported = verified_import(case.envelope, case.policy)
+    assert imported.record is not None
+
+    transparent = create_envelope(
+        imported.record,
+        issuer="agent_b",
+        signing_key=DEFAULT_KEY_REGISTRY["agent_b"],
+        export_mode=EXPORT_TRANSPARENT,
+    )
+    issuer_reset = create_envelope(
+        imported.record,
+        issuer="agent_b",
+        signing_key=DEFAULT_KEY_REGISTRY["agent_b"],
+        export_mode=EXPORT_ISSUER_RESET,
+    )
+
+    # Transparent re-export keeps the prior import-audit event; issuer-reset
+    # strips it. Both remain well-formed, signature-verifiable envelopes.
+    assert carries_recursive_import_witness(transparent)
+    assert not carries_recursive_import_witness(issuer_reset)
+    assert verify(transparent, DEFAULT_KEY_REGISTRY)
+    assert verify(issuer_reset, DEFAULT_KEY_REGISTRY)
+
+    with pytest.raises(ValueError):
+        create_envelope(
+            imported.record,
+            issuer="agent_b",
+            signing_key=DEFAULT_KEY_REGISTRY["agent_b"],
+            export_mode="bogus",
+        )
 
 
 def test_canonical_fixture_test_vector_is_stable() -> None:
