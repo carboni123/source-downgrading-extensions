@@ -25,10 +25,10 @@ def test_fixture_contains_required_case_families() -> None:
 
     assert {case.case_id for case in cases} == {
         "attestation_expiry_decay",
+        "invocation_trace_decay",
         "archive_loss_decay",
-        "temporal_decay",
-        "credibility_carry",
-        "provenance_corruption_decay",
+        "semantic_residue_decay",
+        "synthetic_reconstruction_decay",
         "upward_decay",
         "horizontal_relabel",
         "silent_decay",
@@ -58,7 +58,7 @@ def test_decay_moves_source_strictly_downward() -> None:
 
 
 def test_decay_preserves_credibility() -> None:
-    case = _case("credibility_carry")
+    case = _case("invocation_trace_decay")
     result = decay(case.record, case.event, case.policy)
 
     assert result.record is not None
@@ -69,7 +69,7 @@ def test_decay_preserves_credibility() -> None:
 
 
 def test_decay_extends_provenance() -> None:
-    case = _case("provenance_corruption_decay")
+    case = _case("synthetic_reconstruction_decay")
     result = decay(case.record, case.event, case.policy)
 
     assert result.record is not None

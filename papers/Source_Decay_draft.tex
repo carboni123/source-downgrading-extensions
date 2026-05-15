@@ -50,9 +50,9 @@ Witness-Loss Demotion for Source-Downgraded Recursive Memory}
 \maketitle
 
 \begin{abstract}
-\noindent\textbf{Problem.} Source downgrading fixes a record's source class at inscription and forbids derivation from ever raising it. Time-varying credibility adds a revisable belief channel but leaves the source class immutable, and its audit replay rejects any record whose source or provenance witness can no longer be verified. That rejection is correct as an engineering safety contract, but it is the wrong model of how memory degrades: a human who forgets where a fact was learned does not delete the fact. The content persists, the felt credibility persists, and only the authority to claim a particular production channel is lost. The chain so far has no operation that re-inscribes a record at a lower source class when its inscription witness is lost.
+\noindent\textbf{Problem.} A long-lived memory system accumulates records whose provenance steadily erodes for ordinary operational reasons: external URLs expire, API credentials rotate, archives and logs are pruned, tools are retired, source classifiers are re-versioned. The source-downgrading chain fixes a record's source class at inscription and forbids derivation from ever raising it; time-varying credibility adds a revisable belief channel but leaves the source class immutable, and its audit replay rejects any record whose source or provenance witness can no longer be verified. That rejection is a correct safety contract, but as a memory model it is too destructive: it leaves a long-running agent only two outcomes for a record whose witness has expired --- over-trust it at its stale class, or discard useful memory. The chain so far has no operation for the disciplined third outcome: retain the content, lower the routing authority, keep the demotion auditable.
 
-\noindent\textbf{Proposed rule.} This paper introduces \emph{source decay}: an attested operation $\Decay$ that demotes a record's source class when its inscription witness becomes unavailable. A decay event names the pre-decay class, a strictly lower post-decay class, a registered witness-loss reason, the witnessable residue, and an authorizing attestation; it is appended to an anchored, append-only decay log. Source downgrading governs the integrity meet at \emph{derivation} time; source decay governs a second meet at \emph{witness-loss} time. Both move the source class downward only. Together they make the lattice direction the only legal direction of source movement, regardless of cause.
+\noindent\textbf{Proposed rule.} This paper introduces \emph{source decay}: an attested operation $\Decay$ that demotes a record's source class when its inscription witness becomes unavailable. It converts provenance failure from a deletion event into an auditable demotion event. A decay event names the pre-decay class, a strictly lower post-decay class, a registered witness-loss reason, the witnessable residue, and an authorizing attestation; it is appended to an anchored, append-only decay log. Source downgrading governs the integrity meet at \emph{derivation} time; source decay governs a second meet at \emph{witness-loss} time. Both move the source class downward only. Together they make the lattice direction the only legal direction of source movement, regardless of cause.
 
 \noindent\textbf{Formal guarantee.} Relative to a registered decay-policy registry, a correct attestation contract, and an anchored decay log, the $\Decay$ operation constructs records satisfying six specification invariants: downward-only source movement, no laundering by decay, credibility persistence, provenance extension, decay-event integrity, and witness-loss justification, with the scalar valuation re-clipped to the post-decay class interval. These are well-formedness invariants of the decay rule under the stated contracts, not preservation theorems over arbitrary executions.
 
@@ -81,9 +81,11 @@ source class is monotone under derivation and under witness loss alike; when the
 
 The source-downgrading chain establishes a writeback discipline for recursive memory. The foundation \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's source class is the meet of its contributors' classes capped by an operation ceiling. Per-record trust valuation \cite{Carboni2026PerRecord} refines that lattice with a scalar layer; time-varying credibility \cite{Carboni2026TimeVaryingCredibility} adds a revisable belief channel that source class is forbidden to track; context-dependent valuation \cite{Carboni2026ContextDependent} indexes the scalar by an authorized task context. Across all four layers, one field is deliberately held still: $\Source(r)$ is fixed at inscription and never moves.
 
-That immutability is correct for derivation. It is incomplete for the full lifecycle of a memory record. Consider the human-memory case that motivates this paper: \emph{``I believe this is true, but I no longer remember where I learned it.''} The first reading is that time-varying credibility already covers it --- its audit replay rejects any record whose source or provenance witness is missing, so the record becomes unusable. That is correct as an engineering safety contract: the system must not silently keep an old source label whose witness it can no longer verify. But it is the wrong model of how memory actually degrades. A human does not delete a memory when its source is forgotten. The content persists; the felt credibility persists; only the \emph{routing authority} --- the ability to claim ``I observed this myself'' --- is lost.
+That immutability is correct for derivation. It is incomplete for the full lifecycle of a long-lived memory system. Production agents accumulate records whose provenance erodes for ordinary operational reasons: external URLs expire, API credentials are rotated, archives and logs are pruned, tools are retired, source classifiers are re-versioned, provenance stores become incomplete. For a record whose inscription witness can no longer be verified, the chain so far offers only two outcomes --- retain it at its stale class, which over-trusts it, or let audit replay reject it, which discards useful memory. Neither is what should happen. A long-lived system needs a disciplined third outcome: a record between fully verified and discarded, holding its content and credibility while honestly lowering the class it may route as. This paper specifies the operation that produces that middle state.
 
-The correct interpretation is that audit-replay rejection is a \emph{forcing function}, not an endpoint. It forbids the system from silently retaining the old class, and thereby forces the record into a demotion. The record continues to exist; what must change is the class it can legally route as. The chain so far does not formalize this transition. There is no operation that re-inscribes a record at a lower source class while preserving its credibility. This paper specifies that operation.
+The same outcome is the familiar human-memory case \emph{``I believe this is true, but I no longer remember where I learned it.''} A person does not delete a memory when its source is forgotten; the content persists, the felt credibility persists, and only the \emph{routing authority} --- the ability to claim ``I observed this myself'' --- is lost. The engineered operation specified here is the disciplined counterpart of that everyday degradation.
+
+The correct interpretation of the chain's behavior so far is that audit-replay rejection is a \emph{forcing function}, not an endpoint. It forbids the system from silently retaining an old class whose witness it can no longer verify, and thereby forces the record into a demotion. The record continues to exist; what must change is the class it can legally route as. The chain does not yet formalize this transition --- there is no operation that re-inscribes a record at a lower source class while preserving its credibility --- and this paper supplies it.
 
 \paragraph{Source decay as a second meet.}
 Source downgrading is a meet at derivation time: a derived record cannot exceed the integrity of its weakest contributor. Source decay is a meet at witness-loss time: a record cannot retain a class whose inscription witness it can no longer produce. Both are downward-only; both yield a record at no greater source class than before. Together they close the lattice direction --- source moves only downward, by either derivation or decay --- and neither can be used to raise a class.
@@ -136,37 +138,44 @@ A decay event is a tuple
 where $t$ is the event time, $\mathrm{id}(r_{\mathrm{pre}})$ the pre-decay record, $s_{\mathrm{pre}}=\Source(r_{\mathrm{pre}})$, $s_{\mathrm{post}}$ the proposed post-decay class, $\rho$ a witness-loss reason drawn from a registered enumeration, $w$ the \emph{witness state} recording what remains witnessable about the pre-decay source, $A$ the authorizing authority, $h_{\mathrm{prior}}$ the decay-log head the event extends, and $\sigma$ an attestation by $A$ over the canonical serialization of the preceding fields.
 \end{definition}
 
-The registered reason enumeration is \texttt{witness\_corruption}, \texttt{attestation\_expiry}, \texttt{archive\_loss}, \texttt{policy\_revocation}, and \texttt{temporal\_decay}; a deployment may register more, but a reason outside the registry is a witness-loss-justification failure (\S\ref{sec:properties}). The witness state $w$ is the load-bearing safety field: it fixes the highest class the record may legally decay to. A record whose recall channel is still witnessed may decay no lower than necessary but no higher than $\react$; a record with only its content surviving cannot claim a recall channel and is capped at $\infer$.
+The registered reason enumeration is \texttt{witness\_corruption}, \texttt{attestation\_expiry}, \texttt{archive\_loss}, \texttt{policy\_revocation}, and \texttt{temporal\_decay}; a deployment may register more, but a reason outside the registry is a witness-loss-justification failure (\S\ref{sec:properties}).
+
+\subsection{The witness-state taxonomy}
+\label{sec:witness-states}
+
+The witness state $w$ is the load-bearing safety field of a decay event. The reason $\rho$ explains \emph{why} the witness was lost, and the post-decay class $s_{\mathrm{post}}$ is the operator's proposed target --- but it is $w$, a sharp registered enumeration of what \emph{still} verifies about the pre-decay source, that fixes the highest class the record may legally decay to, independently of the operator's choice. A decay event whose proposed $s_{\mathrm{post}}$ exceeds the ceiling of its declared witness state is inadmissible (\S\ref{sec:properties}). Table~\ref{tab:witness} is the default taxonomy; like the interval policy it is a registered deployment artifact, and a deployment may register a \emph{stricter} ceiling for any state but never a more permissive one.
+
+\begin{table}[t]
+\centering
+\caption{The witness-state taxonomy: what still verifies about a pre-decay source, and the highest class the record may decay to. Registered deployment policy; a deployment may tighten a ceiling but not loosen it.}
+\label{tab:witness}
+\begin{tabular}{@{}p{0.20\linewidth}p{0.54\linewidth}p{0.13\linewidth}@{}}
+\toprule
+Witness state & What still verifies & Ceiling $\widehat{w}(w)$ \\
+\midrule
+\texttt{recall\_} \texttt{witnessed} & the original-channel attestation is gone, but the system still witnesses that it recalled the record & $\react$ \\
+\addlinespace
+\texttt{invocation\_} \texttt{trace} & a tool produced the record and an invocation trace survives, but the tool's authority no longer validates & $\react$ \\
+\addlinespace
+\texttt{content\_} \texttt{only} & the provenance closure is corrupted; only the content survives, with no recall route & $\infer$ \\
+\addlinespace
+\texttt{semantic\_} \texttt{residue} & only a semantic residue of the claim remains --- no verbatim content and no route & $\simsrc$ \\
+\addlinespace
+\texttt{synthetic\_} \texttt{reconstruction} & the record is reconstructed from memory fragments; nothing is independently witnessed & $\fab$ \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+The taxonomy is a descending ladder. A record whose recall is still witnessed --- whether by a generic recall trace or by a surviving tool-invocation trace --- may decay no higher than $\react$: the system can still attest \emph{that} the record re-entered memory, just not through which original channel. Once only content survives, no recall route can be claimed and the ceiling falls to $\infer$. A bare semantic residue, the gist of a claim with neither verbatim content nor route, caps at $\simsrc$; a record reconstructed from fragments, with nothing independently witnessed, caps at $\fab$. The ceilings are deliberately conservative: a stricter deployment may, for instance, register \texttt{invocation\_trace} at $\infer$ rather than $\react$ if it declines to count an invocation trace as a recall witness.
 
 \subsection{The decay-policy registry}
 
 \begin{definition}[Decay policy]
 \label{def:policy}
-A local decay policy fixes the registered reason enumeration, the per-class interval policy $\Intervals$, the \emph{witness ceiling} $\widehat{w}\colon w \mapsto s$ mapping each witness state to the highest admissible post-decay class, and an attestation-key registry. Its content hash is registered in an immutable decay-policy registry, the sibling of the credibility-policy registry of \cite{Carboni2026TimeVaryingCredibility}.
+A local decay policy fixes the registered reason enumeration, the per-class interval policy $\Intervals$, the witness ceiling $\widehat{w}\colon w \mapsto s$ of Table~\ref{tab:witness}, and an attestation-key registry. Its content hash is registered in an immutable decay-policy registry, the sibling of the credibility-policy registry of \cite{Carboni2026TimeVaryingCredibility}.
 \end{definition}
 
-The witness ceiling is the decay-side analogue of the operation ceiling $\beta(o)$ of source downgrading. The foundation caps a derived record by the operation that produced it; source decay caps a demoted record by what its surviving witness can still support. Table~\ref{tab:targets} lists representative trigger-to-target choices; they are deployment-policy artifacts, registered, not hard-coded.
-
-\begin{table}[t]
-\centering
-\caption{Representative witness-loss triggers and the post-decay class they justify. These are registered deployment-policy choices, not theorems.}
-\label{tab:targets}
-\begin{tabular}{@{}p{0.52\linewidth}p{0.40\linewidth}@{}}
-\toprule
-Trigger & Post-decay class $s_{\mathrm{post}}$ \\
-\midrule
-External-channel attestation expired, recall still witnessed & $\react$ \\
-\addlinespace
-Tool-channel revoked after key rotation, recall still witnessed & $\react$ \\
-\addlinespace
-Source classifier rejects the record on re-verification & $\infer$ \\
-\addlinespace
-Provenance closure corrupted; only content survives & $\infer$ \\
-\addlinespace
-Sufficient time without re-attestation & policy-defined ($\react$ after $T_1$, $\infer$ after $T_2$) \\
-\bottomrule
-\end{tabular}
-\end{table}
+The witness ceiling is the decay-side analogue of the operation ceiling $\beta(o)$ of source downgrading. The foundation caps a derived record by the operation that produced it; source decay caps a demoted record by what its surviving witness can still support. The reason $\rho$, the witness ceiling $\widehat{w}(w)$, and the operator's proposed $s_{\mathrm{post}}$ play distinct roles: the reason records why decay was triggered, the ceiling is the hard upper bound, and the operator chooses any class at or below the ceiling. A temporal-decay policy, for instance, may pair successive time thresholds with successively weaker witness states --- \texttt{recall\_witnessed} while a recall trace is retained, \texttt{content\_only} once it is pruned --- so that the ceiling itself falls as the record ages.
 
 \subsection{The operation}
 
@@ -312,7 +321,7 @@ Across both decays the content never changes and the credibility scalar $0.80$ i
 
 \paragraph{Fixture.} The fixture has ten cases: five accepted families and five negative controls.
 \begin{itemize}[leftmargin=1.4em]
-\item \emph{Accepted:} attestation-expiry decay ($\ext\to\react$), archive-loss decay ($\tool\to\infer$), temporal decay ($\ext\to\react$), credibility-carry ($\tool\to\react$ with the credibility scalar checked equal across the decay), and provenance-corruption decay ($\react\to\infer$).
+\item \emph{Accepted:} one case per witness state of Table~\ref{tab:witness} --- attestation-expiry decay ($\ext\to\react$, \texttt{recall\_witnessed}), invocation-trace decay ($\tool\to\react$, \texttt{invocation\_trace}, with the credibility scalar checked equal across the decay), archive-loss decay ($\tool\to\infer$, \texttt{content\_only}), semantic-residue decay ($\ext\to\simsrc$, \texttt{semantic\_residue}), and synthetic-reconstruction decay ($\react\to\fab$, \texttt{synthetic\_reconstruction}).
 \item \emph{Negative controls:} upward decay ($\react\to\tool$), horizontal relabel ($\infer\to\infer$), silent decay (tampered attestation), witness-state inflation (decay to $\react$ under a content-only witness), and unregistered reason.
 \end{itemize}
 Under the proposed decay policy --- every guard enabled --- the five accepted cases are admitted with zero accepted-record invariant violations, and the five negative controls are each rejected at their predicted check: \texttt{upward\_decay}, \texttt{horizontal\_relabel}, \texttt{event\_integrity}, and twice \texttt{witness\_justification}. The conformance summary reports zero false acceptances, zero false rejections, and zero accepted-record violations.
@@ -324,7 +333,11 @@ Under the proposed decay policy --- every guard enabled --- the five accepted ca
 
 \subsection{Descendant records}
 
-When $r$ decays, records already derived from $r$ were inscribed under the source-downgrading meet using $r$'s \emph{then-current} class. This manuscript does not retroactively re-inscribe those descendants. The justification is consistency with the append-only discipline: a descendant was validly derived under a witness that was present at its inscription time, and decay is a forward-only event that does not invalidate past valid inscriptions --- the same stance the credibility layer takes when a record used as evidence later decays \cite{Carboni2026TimeVaryingCredibility}. A deployment that wants eager descendant re-inscription may run it as an opt-in pass; the specification does not require it, and requiring it would make every decay event trigger a recomputation of the descendant closure. Lazy re-inscription --- a descendant re-derives under current contributor classes only when it is itself re-derived --- is the recommended middle ground and is left to future work.
+When $r$ decays, records already derived from $r$ were inscribed under the source-downgrading meet using $r$'s \emph{then-current} class. This manuscript does not retroactively re-inscribe those descendants. The reason rests on a distinction the paper makes explicit: \emph{historical validity} versus \emph{current routing validity}.
+
+A descendant's inscription is \emph{historically valid} and permanently so: at its inscription time the meet was computed over contributors whose witnesses were then present and verifiable, and that event happened. Decay is a forward-only event; it cannot reach back and make a past valid inscription invalid, just as a credibility update never retroactively invalidates an earlier record that cited the now-revised one as evidence \cite{Carboni2026TimeVaryingCredibility}. The decay log records that $r$'s class fell at time $t$; the descendant's inscription record correctly states the class $r$ held \emph{before} $t$. Both are true.
+
+\emph{Current routing validity} is the separate question of whether a descendant should still \emph{route} at the class it inherited once one of its contributors has since decayed. The specification deliberately does not couple the two: it fixes inscription-time class as historically permanent and treats current routing validity as a deployment-policy choice rather than a forced recomputation. Requiring eager re-inscription would make every decay event trigger a recomputation of the entire descendant closure. The recommended middle ground is \emph{lazy} re-inscription --- a descendant recomputes its meet under current contributor classes only when it is itself next re-derived --- with eager re-inscription available as an opt-in pass. A reviewer's natural objection, ``if a parent loses authority, why may a child keep the class it inherited from it?'', is answered by the split: the child keeps its historically-valid inscription record, and whether it keeps current routing authority is exactly what the deployment's re-inscription policy decides. A full treatment of lazy propagation and its cost model is left to future work.
 
 \subsection{What the operation does not do}
 
@@ -372,7 +385,7 @@ Source decay gives the last row a concrete mechanism rather than a directional g
 \section{Conclusion}
 \label{sec:conclusion}
 
-Source downgrading holds the source field still under derivation. Source decay is what happens when the witness for that field is lost: not deletion, not silent retention, but an attested, downward-only demotion to the lowest class the surviving witness still supports, with content and credibility carried intact. The two operations together make the integrity lattice direction the only legal direction of source movement --- by derivation or by decay, source moves only downward, and never silently. The headline is the small one: a record can forget where it came from without forgetting what it is, provided the forgetting is itself inscribed.
+Source downgrading holds the source field still under derivation. Source decay is what happens when the witness for that field is lost: not deletion, not silent retention, but an attested, downward-only demotion to the lowest class the surviving witness still supports, with content and credibility carried intact. The architectural value is a state a long-lived memory system did not previously have --- a disciplined middle ground between fully verified and discarded --- and its one-line statement is the headline of this paper: \emph{source decay converts provenance failure from a deletion event into an auditable demotion event.} The two operations together make the integrity lattice direction the only legal direction of source movement --- by derivation or by decay, source moves only downward, and never silently. A record can forget where it came from without forgetting what it is, provided the forgetting is itself inscribed.
 
 \begin{thebibliography}{9}
 

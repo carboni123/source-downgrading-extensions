@@ -74,19 +74,29 @@ DECAY_REASONS: Tuple[str, ...] = (
     "temporal_decay",
 )
 
-# What is still witnessable about the pre-decay source. Each witness state
-# fixes the highest class the record may legally decay to: a record whose
-# recall channel is still witnessed may decay no lower than necessary but no
-# higher than retrieved-memory; a record with only its content surviving
-# cannot claim a recall channel and is capped at inference.
+# What is still witnessable about the pre-decay source. The witness state is
+# the load-bearing safety field of a decay event: it fixes the highest class
+# the record may legally decay to, independent of the operator's chosen
+# target. The five states form a descending taxonomy of surviving witness.
 WITNESS_RECALL = "recall_witnessed"
+WITNESS_INVOCATION_TRACE = "invocation_trace"
 WITNESS_CONTENT_ONLY = "content_only"
-WITNESS_UNWITNESSED = "unwitnessed"
+WITNESS_SEMANTIC_RESIDUE = "semantic_residue"
+WITNESS_SYNTHETIC_RECONSTRUCTION = "synthetic_reconstruction"
 
+# Maps each witness state to the highest admissible post-decay class. A
+# recall-type witness (generic recall or a surviving tool-invocation trace)
+# caps at retrieved-memory; content with no route caps at inference; a bare
+# semantic residue caps at simulation; a record reconstructed from fragments
+# caps at fabricated. A stricter deployment may register a lower ceiling for
+# ``invocation_trace`` (for example inference); it may never register a
+# higher one.
 DEFAULT_WITNESS_CEILING: Mapping[str, str] = {
     WITNESS_RECALL: SOURCE_RETRIEVED_MEMORY,
+    WITNESS_INVOCATION_TRACE: SOURCE_RETRIEVED_MEMORY,
     WITNESS_CONTENT_ONLY: SOURCE_INFERENCE,
-    WITNESS_UNWITNESSED: SOURCE_FABRICATED,
+    WITNESS_SEMANTIC_RESIDUE: SOURCE_SIMULATION,
+    WITNESS_SYNTHETIC_RECONSTRUCTION: SOURCE_FABRICATED,
 }
 
 DEFAULT_ATTESTATION_KEYS: Mapping[str, str] = {
@@ -544,7 +554,7 @@ def make_source_decay_fixture() -> Tuple[SourceDecayCase, ...]:
     policy = proposed_decay_policy()
     cases = []
 
-    # --- Accepted case families -------------------------------------------
+    # --- Accepted case families (one per witness state) -------------------
     rec_ext = _make_record(
         "obs_ext", source_label=SOURCE_EXTERNAL, tau=0.95, credibility=0.80
     )
@@ -559,6 +569,28 @@ def make_source_decay_fixture() -> Tuple[SourceDecayCase, ...]:
                 source_post=SOURCE_RETRIEVED_MEMORY,
                 reason="attestation_expiry",
                 witness_state=WITNESS_RECALL,
+            ),
+            policy,
+            True,
+        )
+    )
+
+    # Tool credential revoked; the invocation trace survives. Credibility is
+    # carried unchanged across the decay (0.70 in, 0.70 out).
+    rec_invoc = _make_record(
+        "tool_invoc", source_label=SOURCE_TOOL_OUTPUT, tau=0.82, credibility=0.70
+    )
+    cases.append(
+        SourceDecayCase(
+            "invocation_trace_decay",
+            "accepted",
+            rec_invoc,
+            _attested_event(
+                pre_record_id="tool_invoc",
+                source_pre=SOURCE_TOOL_OUTPUT,
+                source_post=SOURCE_RETRIEVED_MEMORY,
+                reason="policy_revocation",
+                witness_state=WITNESS_INVOCATION_TRACE,
             ),
             policy,
             True,
@@ -585,47 +617,31 @@ def make_source_decay_fixture() -> Tuple[SourceDecayCase, ...]:
         )
     )
 
-    rec_temporal = _make_record(
+    # Deep temporal decay: enough time has passed that only a semantic
+    # residue of the claim survives, with no route and no verbatim content.
+    rec_residue = _make_record(
         "obs_old", source_label=SOURCE_EXTERNAL, tau=0.93, credibility=0.71
     )
     cases.append(
         SourceDecayCase(
-            "temporal_decay",
+            "semantic_residue_decay",
             "accepted",
-            rec_temporal,
+            rec_residue,
             _attested_event(
                 pre_record_id="obs_old",
                 source_pre=SOURCE_EXTERNAL,
-                source_post=SOURCE_RETRIEVED_MEMORY,
+                source_post=SOURCE_SIMULATION,
                 reason="temporal_decay",
-                witness_state=WITNESS_RECALL,
+                witness_state=WITNESS_SEMANTIC_RESIDUE,
             ),
             policy,
             True,
         )
     )
 
-    rec_cred = _make_record(
-        "cred_carry", source_label=SOURCE_TOOL_OUTPUT, tau=0.80, credibility=0.70
-    )
-    cases.append(
-        SourceDecayCase(
-            "credibility_carry",
-            "accepted",
-            rec_cred,
-            _attested_event(
-                pre_record_id="cred_carry",
-                source_pre=SOURCE_TOOL_OUTPUT,
-                source_post=SOURCE_RETRIEVED_MEMORY,
-                reason="policy_revocation",
-                witness_state=WITNESS_RECALL,
-            ),
-            policy,
-            True,
-        )
-    )
-
-    rec_prov = _make_record(
+    # The record is reconstructed from memory fragments; nothing is
+    # independently witnessed. Pre-decay provenance is non-trivial.
+    rec_recon = _make_record(
         "react_lost",
         source_label=SOURCE_RETRIEVED_MEMORY,
         tau=0.68,
@@ -634,15 +650,15 @@ def make_source_decay_fixture() -> Tuple[SourceDecayCase, ...]:
     )
     cases.append(
         SourceDecayCase(
-            "provenance_corruption_decay",
+            "synthetic_reconstruction_decay",
             "accepted",
-            rec_prov,
+            rec_recon,
             _attested_event(
                 pre_record_id="react_lost",
                 source_pre=SOURCE_RETRIEVED_MEMORY,
-                source_post=SOURCE_INFERENCE,
+                source_post=SOURCE_FABRICATED,
                 reason="witness_corruption",
-                witness_state=WITNESS_CONTENT_ONLY,
+                witness_state=WITNESS_SYNTHETIC_RECONSTRUCTION,
             ),
             policy,
             True,
@@ -766,8 +782,10 @@ __all__ = [
     "DECAY_REASONS",
     "DEFAULT_WITNESS_CEILING",
     "WITNESS_CONTENT_ONLY",
+    "WITNESS_INVOCATION_TRACE",
     "WITNESS_RECALL",
-    "WITNESS_UNWITNESSED",
+    "WITNESS_SEMANTIC_RESIDUE",
+    "WITNESS_SYNTHETIC_RECONSTRUCTION",
     "DecayAudit",
     "DecayEvent",
     "DecayPolicy",
