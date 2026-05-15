@@ -866,7 +866,7 @@ The tables are direct summaries of the generated JSON outputs. From the reposito
 \item \texttt{python benchmarks/context\_dependent\_valuation.py} regenerates the three result JSONs (deterministic summary, 20-seed multi-seed at jitter $0.01$, and the four-point jitter-ladder sweep) into \path{results/architecture/};
 \item \texttt{python} \path{benchmarks/context_dependent_valuation_properties.py} regenerates the property-based summary into \path{results/architecture/}.
 \end{itemize}
-Each value in Tables~\ref{tab:deterministic-core}, \ref{tab:deterministic-audit}, \ref{tab:multiseed}, \ref{tab:jitterladder}, and \ref{tab:property-based} is drawn from those JSON files; the deterministic tables abbreviate long policy keys for readability. Generated artifacts are deterministic given the fixture seed and jitter scale, so independent replays should match exactly. The manifest at \path{results/architecture/context_dependent_valuation_artifact_manifest.json} records SHA-256 checksums for the generated JSONs. Before venue submission, the reviewed version should cite a public repository URL, exact commit hash, and archived snapshot (Zenodo or equivalent) of the source, tests, benchmark scripts, and generated JSONs under an open licence so that independent reproduction does not depend on local environment state.
+Each value in Tables~\ref{tab:deterministic-core}, \ref{tab:deterministic-audit}, \ref{tab:multiseed}, \ref{tab:jitterladder}, and \ref{tab:property-based} is drawn from those JSON files; the deterministic tables abbreviate long policy keys for readability. Generated artifacts are deterministic given the fixture seed and jitter scale, so independent replays should match exactly. The manifest at \path{results/architecture/context_dependent_valuation_artifact_manifest.json} records SHA-256 checksums for the generated JSONs. The repository is public at \url{https://github.com/carboni123/source-downgrading-extensions} under an MIT licence; the reviewed commit hash and an archived snapshot (Zenodo or equivalent) of the source, tests, benchmark scripts, and generated JSONs are filled at venue submission against the tagged release.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -939,7 +939,7 @@ The implementation, tests, benchmark script, and generated result summaries are 
 \item \path{pyproject.toml}
 \end{itemize}
 
-Release blocker for submission: this section must be completed with the public repository URL, the exact reviewed commit hash, and an archived artifact DOI or equivalent persistent snapshot. The repository includes an MIT \path{LICENSE}; until the public archive is minted, the paths above are repository-local availability rather than archival availability. The release manifest should be regenerated from a clean tree so that the reported checksums correspond to the archived source and result files.
+The source, fixtures, benchmarks, tests, and generated artifacts are public at \url{https://github.com/carboni123/source-downgrading-extensions} under an MIT licence (see \path{LICENSE} in the repository root). The exact reviewed commit hash and an archived artifact DOI (Zenodo or equivalent persistent snapshot) are filled at venue submission against the tagged release; until then the URL resolves to the working repository tip. The release manifest is regenerated from the tagged release commit so that the reported checksums correspond to the archived source and result files.
 
 \section*{Funding and Competing Interests}
 

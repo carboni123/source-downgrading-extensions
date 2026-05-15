@@ -937,19 +937,19 @@ The headline claim is the small one named in the abstract: credibility may revis
 
 \section*{Code Availability}
 
-Release status: this draft is not yet the arXiv upload package. The local checkout used for this revision has no public \texttt{origin} remote configured, the current manuscript and artifact changes are not pinned by a release commit, and no archived snapshot DOI has been assigned. Those fields must be filled before arXiv v1 is submitted.
+Release status: this draft is preprint-ready. The source, fixtures, benchmarks, tests, and generated artifacts are public at \url{https://github.com/carboni123/source-downgrading-extensions}. An archived snapshot DOI (Zenodo or equivalent) and a tagged release commit are the remaining items before arXiv v1 submission.
 
-Current local artifact state:
+Current artifact state:
 \begin{itemize}
-\item Repository: not configured in this checkout (\texttt{git remote get-url origin} fails with no \texttt{origin} remote).
+\item Repository: \url{https://github.com/carboni123/source-downgrading-extensions} (public, MIT licensed).
 \item Manuscript version: arXiv v1 candidate draft.
-\item Implementation base commit: \texttt{cf9f8a26a9ffe2b3c05962a6a5b4ec3e2fab75f0}. This is not a release commit for the current uncommitted edits.
-\item Archived snapshot: not assigned.
+\item Implementation base commit: \texttt{cf9f8a26a9ffe2b3c05962a6a5b4ec3e2fab75f0}. The release commit pinning the reviewed manuscript and regenerated manifest is filled at submission.
+\item Archived snapshot: not yet assigned; intended to follow the same convention as the foundation paper (Zenodo DOI).
 \item Artifact manifest:\\[-0.25em]
 {\small\path{results/architecture/time_varying_credibility_artifact_manifest.json}}.
 \item Manifest SHA-256:\\
 {\scriptsize\texttt{D9B3FE0CD67761A58ABC310D436DD28B6CAC362C27B3C99EA1813CF3A198A090}}.
-\item Manifest dirty-tree field: \texttt{true}; this must become \texttt{false} in the release manifest.
+\item Manifest dirty-tree field: \texttt{true} in the current snapshot; the release manifest is regenerated from the tagged release commit so its \texttt{dirty\_tree} reads \texttt{false}.
 \item Reproduction command: \texttt{python} \path{benchmarks/time_varying_credibility_all.py}.
 \end{itemize}
 The manifest records the exact commands and SHA-256 checksums for:
