@@ -148,7 +148,7 @@ The need for provenance and integrity follows prior IFC and database-provenance 
 
 \subsection{Source Integrity and Scalar Scores}
 
-This paper uses a three-way distinction among source integrity, credibility, and calibrated probability. Source integrity records production lineage and writeback eligibility; credibility is a revisable belief side channel; calibrated probability is an empirical estimate of truth. The scalar $\tau_\kappa(r)$ is an integrity score under a policy context, not a current belief state and not a calibrated posterior probability of truth. This distinction is compatible with the time-varying credibility layer \cite{Carboni2026TimeVarying}, but the fixed-context inscription theorem below is proved directly from the source-downgrading and per-record valuation rules reproduced here.
+This paper uses a three-way distinction among source integrity, credibility, and calibrated probability. Source integrity records production lineage and writeback eligibility; credibility is a revisable belief side channel; calibrated probability is an empirical estimate of truth. The scalar $\tau_\kappa(r)$ is an integrity score under a policy context, not a current belief state and not a calibrated posterior probability of truth. This distinction is compatible with the time-varying credibility layer \cite{Carboni2026TimeVaryingCredibility}, but the fixed-context inscription theorem below is proved directly from the source-downgrading and per-record valuation rules reproduced here.
 
 \subsection{The static and per-record baselines}
 
@@ -171,12 +171,11 @@ where $\meet$ returns the least-integrity class under $\prec$. The write also pr
 The rule guarantees that derived source integrity cannot exceed any contributor or the operation ceiling.
 
 \paragraph{Per-record scalar valuation.}
-Per-record valuation \cite{Carboni2026PerRecord} refines source downgrading with a scalar $\tau(r)\in[0,1]$ and a class-interval policy $\Intervals(s)=[\ell_s,u_s]$ for each source class $s$, where adjacent classes satisfy $u_a\leq\ell_b$ for $a\prec b$. A record is class-consistent when $\tau(r)\in\Intervals(\Source(r))$. Letting $\beta(o)=u_{\gamma(o)}$ be the scalar operation ceiling, a derived inscription must satisfy
+Per-record valuation \cite{Carboni2026PerRecord} refines source downgrading with a scalar $\tau(r)\in[0,1]$ and a class-interval policy $\Intervals(s)=[\ell_s,u_s]$ for each source class $s$, where adjacent classes satisfy $u_a\leq\ell_b$ for $a\prec b$. A record is class-consistent when $\tau(r)\in\Intervals(\Source(r))$. Letting $\beta(o)=u_{\gamma(o)}$ be the scalar operation ceiling, a derived inscription first computes the candidate class $\widehat{s}(r)$ and then must satisfy
 \[
 \tau(r) \leq \min\!\left(\beta(o),u_{\widehat{s}(r)},\tau(c_1),\ldots,\tau(c_n)\right),
-\quad\Source(r)=\widehat{s}(r),
 \]
-plus class-consistency. This resolves within-class variation while preserving non-amplification both at the label and scalar levels.
+plus class-consistency. If the capped scalar lies inside $\Intervals(\widehat{s}(r))$, the write records $\Source(r)=\widehat{s}(r)$. If the capped scalar lies below that interval, the write must conservatively lower $\Source(r)$ to a class whose interval contains the scalar, quarantine, or reject; it may never raise either the scalar or the class to satisfy the interval. This resolves within-class variation while preserving non-amplification both at the label and scalar levels.
 
 The present paper extends both rules by allowing the order $\prec$, the intervals $\Intervals$, and the ceilings $\beta(o)$ to vary by context, while preserving the same non-amplification properties under whichever context is active at inscription time. A reader who accepts the two rules above can verify every claim in Sections~\ref{sec:formalism}--\ref{sec:properties} without consulting the prior manuscripts.
 
@@ -208,7 +207,7 @@ A total order is antisymmetric: for distinct classes $a,b$ exactly one of $a\pre
 The invariant is deliberately narrow. The non-claims are named explicitly so that context-dependent valuation is not read as a broader retrieval, belief-revision, or source-classification mechanism:
 \begin{enumerate}
 \item It is not a calibrated probability of truth. $\tau_\kappa(r)\in[0,1]$ is an integrity score under a policy context, not a posterior probability that the record's content is correct.
-\item It is not a belief-revision mechanism. Belief revision may run as a separate side channel over $\Source(r)$-fixed records \cite{Carboni2026TimeVarying}; the present paper does not move $\tau_\kappa(r)$ after inscription.
+\item It is not a belief-revision mechanism. Belief revision may run as a separate side channel over $\Source(r)$-fixed records \cite{Carboni2026TimeVaryingCredibility}; the present paper does not move $\tau_\kappa(r)$ after inscription.
 \item It is not a retrieval policy. Whether a record participates in retrieval is a downstream decision that consumes $(\Source,\tau_\kappa,\kappa)$ but does not write back into them.
 \item It is not a hallucination detector or a source-classifier. Context policies are deployment artefacts; they do not adjudicate truth or rewrite the source class of an arriving record.
 \item It is not unbounded mutability of $\Source(r)$. The class name is context-independent and inscription-fixed; only its scalar interpretation $\tau_\kappa$ and ceiling $\beta_\kappa(o)$ are context-relative.
@@ -272,6 +271,7 @@ The operation-to-ceiling-class assignment is written $\gamma(o)$ and is treated 
 \end{definition}
 
 \begin{definition}[Context-consistent interval policy]
+\label{def:context-interval}
 A context interval policy is context-consistent when its closed intervals form an ordered cover of $[0,1]$. The lowest class begins at $0$, the highest class ends at $1$, and for every adjacent pair $a\preceq_\kappa b$ in the context source order,
 \[
 u_{\kappa,a}= \ell_{\kappa,b}.
@@ -322,7 +322,7 @@ $[0.00,0.10]$, $[0.10,0.25]$, $[0.25,0.45]$, $[0.45,0.65]$, $[0.65,0.85]$, $[0.8
 \end{tabular}
 \end{table}
 
-The intervals are fixture policies, not universal constants. The fixture uses ordered closed intervals that cover $[0,1]$; adjacent intervals share boundary values, as Definition~2 requires. They are intentionally explicit so that conformance failures can be attributed to a concrete policy rather than hidden interpretation.
+The intervals are fixture policies, not universal constants. The fixture uses ordered closed intervals that cover $[0,1]$; adjacent intervals share boundary values, as Definition~\ref{def:context-interval} requires. They are intentionally explicit so that conformance failures can be attributed to a concrete policy rather than hidden interpretation.
 
 \subsection{Context-Indexed Integrity}
 
@@ -406,7 +406,7 @@ This order matters: interval correction must never increase the scalar. The dete
 
 \begin{lemma}[Safe-score construction does not amplify]
 \label{lem:safe-score}
-Let the preconditions of Definition~\ref{def:context-capped} hold and assume the class intervals under $\kappa^{\star}$ are context-consistent in the sense of Definition~2. The safe-score construction (steps 1--3 above) terminates with $\operatorname{select}_{\kappa^{\star}}$ returning a non-empty class $s^{\star}\preceq_{\kappa^{\star}}\widehat{s}_{\kappa^{\star}}(r)$ such that $\tau_{\kappa^{\star}}(r)=m\in\Intervals_{\kappa^{\star}}(s^{\star})$ whenever $m\in[0,1]$, and the scalar is never increased: $\tau_{\kappa^{\star}}(r)\leq\min_i\tau_{\kappa^{\star}}(c_i)$, $\tau_{\kappa^{\star}}(r)\leq\beta_{\kappa^{\star}}(o)$, and $\tau_{\kappa^{\star}}(r)\leq u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)}$. If $q(r)<0$ the write must be rejected; if $q(r)>1$ the other cap terms dominate the $\min$ and the construction proceeds with $m\in[0,1]$.
+Let the preconditions of Definition~\ref{def:context-capped} hold and assume the class intervals under $\kappa^{\star}$ are context-consistent in the sense of Definition~\ref{def:context-interval}. The safe-score construction (steps 1--3 above) terminates with $\operatorname{select}_{\kappa^{\star}}$ returning a non-empty class $s^{\star}\preceq_{\kappa^{\star}}\widehat{s}_{\kappa^{\star}}(r)$ such that $\tau_{\kappa^{\star}}(r)=m\in\Intervals_{\kappa^{\star}}(s^{\star})$ whenever $m\in[0,1]$, and the scalar is never increased: $\tau_{\kappa^{\star}}(r)\leq\min_i\tau_{\kappa^{\star}}(c_i)$, $\tau_{\kappa^{\star}}(r)\leq\beta_{\kappa^{\star}}(o)$, and $\tau_{\kappa^{\star}}(r)\leq u_{\kappa^{\star},\widehat{s}_{\kappa^{\star}}(r)}$. If $q(r)<0$ the write must be rejected; if $q(r)>1$ the other cap terms dominate the $\min$ and the construction proceeds with $m\in[0,1]$.
 \end{lemma}
 
 \begin{proof}
@@ -963,7 +963,7 @@ D.~F.~Carboni.
 \newblock Per-Record Trust Valuation: Scalar Integrity Bounds for Source-Downgraded Recursive Memory.
 \newblock Manuscript, 2026.
 
-\bibitem{Carboni2026TimeVarying}
+\bibitem{Carboni2026TimeVaryingCredibility}
 D.~F.~Carboni.
 \newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
 \newblock Manuscript, 2026.

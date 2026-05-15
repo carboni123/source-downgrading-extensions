@@ -125,7 +125,7 @@ The point is not to replace source labels with probabilities. The point is to gi
 
 Throughout this paper, \emph{trust} means source-integrity trust. It answers the question: how strong is the production channel by which this record entered memory? It does not directly answer whether the record's content is true. A highly trusted external observation can later be contradicted; an inference can later be confirmed. Those updates belong to credibility or belief revision. Source integrity records how the content was produced and how derivation may compose that production history.
 
-Time-varying credibility is treated as a separate field on a parallel axis \cite{Carboni2026TimeVaryingCredibility}; this paper does not revise it and assumes its inscription-time, audit-replay, and routing contracts as foundational. The contribution here is the scalar refinement of source-integrity within class intervals, which is monotone under derivation by construction.
+Time-varying credibility is treated as a separate field on a parallel axis \cite{Carboni2026TimeVaryingCredibility}; this paper does not revise it and does not depend on its audit-replay or routing contracts. When the two layers are deployed together, their interface requirement is simply that source-integrity scalars remain inscription-time fields while credibility remains the revisable belief side channel. The contribution here is the scalar refinement of source-integrity within class intervals, which is monotone under derivation by construction.
 
 The source classes inherited from source downgrading are:
 \begin{equation}

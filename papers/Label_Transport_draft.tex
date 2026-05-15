@@ -291,7 +291,7 @@ Signed provenance for derived data has a long history in information-flow contro
 
 The closest single line of work is decentralized information-flow control across machine and domain boundaries. Dynamic security labels let a principal's label policy be carried and checked as runtime data rather than fixed statically \cite{ZhengMyers2007}, and distributed DIFC systems export labels between mutually distrustful machines through an explicit exporter that maps one domain's labels into another's \cite{ZeldovichDStar2008}. The non-amplification requirement of \S\ref{sec:translation} can be read as the integrity-side analogue of such an exporter, specialised to a total integrity chain of source classes; the contribution here is the composite envelope contract that ties the translation morphism to a content-addressable registry and to per-issuer trust ceilings, so that the chain's prior audit-replay regimes can be re-verified at import.
 
-A second adjacent line is signed supply-chain attestation. in-toto provides signed, verifiable metadata about each step of a software supply chain, with the DSSE envelope as its signature container \cite{TorresAriasInToto2019}; the SLSA framework layers provenance levels on top; The Update Framework defines role-separated signed metadata resilient to key compromise \cite{SamuelTUF2010}; and C2PA binds content-provenance assertions to media through cryptographic manifests \cite{C2PA2023}. These systems and the present paper share the move of making provenance a signed, verifiable artifact rather than ambient metadata, and the envelope of \S\ref{sec:envelope} reuses their canonical-serialization and content-binding discipline. They differ in what the signature must preserve: supply-chain attestations certify that an artifact passed a build or review step, whereas a provenance envelope must additionally carry a typed integrity label, a scalar valuation, a credibility-log head, and a recorded valuation context, and the verified import operation must re-apply a meet rule that \emph{bounds} those fields rather than only confirming that a signature verifies. In that sense the envelope is closer to a verifiable credential \cite{SporknyW3CVC2022} whose subject is an inscription witness and whose verifier is an integrity-meet rule.
+A second adjacent line is signed supply-chain attestation. The in-toto framework provides signed, verifiable metadata about each step of a software supply chain, with the DSSE envelope as its signature container \cite{TorresAriasInToto2019}; the SLSA framework layers provenance levels on top; The Update Framework defines role-separated signed metadata resilient to key compromise \cite{SamuelTUF2010}; and C2PA binds content-provenance assertions to media through cryptographic manifests \cite{C2PA2023}. These systems and the present paper share the move of making provenance a signed, verifiable artifact rather than ambient metadata, and the envelope of \S\ref{sec:envelope} reuses their canonical-serialization and content-binding discipline. They differ in what the signature must preserve: supply-chain attestations certify that an artifact passed a build or review step, whereas a provenance envelope must additionally carry a typed integrity label, a scalar valuation, a credibility-log head, and a recorded valuation context, and the verified import operation must re-apply a meet rule that \emph{bounds} those fields rather than only confirming that a signature verifies. In that sense the envelope is closer to a verifiable credential \cite{SporknyW3CVC2022} whose subject is an inscription witness and whose verifier is an integrity-meet rule.
 
 \section{Provenance Envelopes}
 \label{sec:envelope}
@@ -414,7 +414,7 @@ Because $\nu_{A\to B}(x)=\min(\rho_{A\to B}x,\zeta_{A\to B})$ is an affine contr
 \label{def:compose}
 The composition of two policy-relative non-amplifying translation policies $T_{A\to B}$ and $T_{B\to C}$ is
 \[
-T_{A\to C}^{\circ} \;\triangleq\; \bigl(\,\mu_{B\to C}\circ\mu_{A\to B},\;\nu_{B\to C}\circ\nu_{A\to B},\;\min(\zeta_{B\to C},\zeta_{A\to B}),\;\widehat{\mu}_{B\to C}\circ\widehat{\mu}_{A\to B},\;H(\cdots)\bigr).
+T_{A\to C}^{\circ} \;\triangleq\; \bigl(\,\mu_{B\to C}\circ\mu_{A\to B},\;\nu_{B\to C}\circ\nu_{A\to B},\;\min(\rho_{B\to C}\zeta_{A\to B},\zeta_{B\to C}),\;\widehat{\mu}_{B\to C}\circ\widehat{\mu}_{A\to B},\;H(\cdots)\bigr).
 \]
 The composed scalar reducer is again affine: $\nu_{B\to C}(\nu_{A\to B}(x))=\min(\rho_{A\to B}\rho_{B\to C}\,x,\;\rho_{B\to C}\zeta_{A\to B},\;\zeta_{B\to C})$, an affine contraction with factor $\rho_{A\to B}\rho_{B\to C}\in[0,1]$, so the affine-contraction family of Definition~\ref{def:translation} is closed under composition and a composed policy is itself finitely checkable.
 A registry-authoritative direct policy $T_{A\to C}$, when one exists, must satisfy
@@ -459,7 +459,7 @@ For an envelope $\Envelope$ to be eligible for verified import at agent $B$, the
 \[
 H\bigl(\mathrm{canon}(\mathrm{id}(r),\mathrm{payload}(r),\mathrm{schema}(r))\bigr)=h_{\mathrm{content}}.
 \]
-A mismatch is a hard failure even when the signature itself verifies, so a payload swapped under a re-signed envelope is rejected.
+A mismatch is a hard failure even when the signature itself verifies, so a payload swapped without the matching signed digest is rejected. A malicious issuer that signs misleading content is outside content-binding and is handled only by issuer trust, credibility revision, and downstream content checks.
 \item \emph{Issuer admissibility.} The issuer is registered in $\mathsf{IssuerLog}$ with a non-empty class ceiling $\beta_{\Source}(I)$ and scalar ceiling $\beta_\tau(I)$.
 \item \emph{Taxonomy resolution.} The issuing taxonomy hash $h_{\Theta_{\mathrm{issue}}}$ resolves in $\mathsf{TaxRegistry}$ to a canonical taxonomy object.
 \item \emph{Translation availability.} Either $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$ (no translation required), or a policy-relative non-amplifying translation policy $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$ is registered in $\mathsf{TaxRegistry}$.
@@ -489,7 +489,7 @@ and the translated scalar
 \[
 x_{\mathrm{tr}} \;=\; \nu_{\Theta_{\mathrm{issue}}\to\Theta_B}\bigl(\tau^{\Theta_{\mathrm{issue}}}(r)\bigr).
 \]
-If $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$, set $s_{\mathrm{tr}}=\Source^{\Theta_{\mathrm{issue}}}(r)$ and $x_{\mathrm{tr}}=\tau^{\Theta_{\mathrm{issue}}}(r)$.
+If $h_{\Theta_{\mathrm{issue}}}=h_{\Theta_B}$, set $s_{\mathrm{tr}}=\Source^{\Theta_{\mathrm{issue}}}(r)$ and $x_{\mathrm{tr}}=\tau^{\Theta_{\mathrm{issue}}}(r)$. For notation in the propositions, the nominally aligned case is treated as the identity translation: $\mu=\mathrm{id}$, $\nu=\mathrm{id}$, and $\zeta=1$.
 \item \emph{Issuer-meet class bound.} Compute the issuer-meet bound on the local class
 \[
 \widehat{s}_B(\Envelope) \;=\; \meet_{\Theta_B}\bigl(s_{\mathrm{tr}},\;\beta_{\Source}(I),\;\beta(\importop)\bigr),
@@ -521,8 +521,7 @@ If a hard verification precondition fails, no verified import is produced; the p
 \fbox{\parbox{0.93\linewidth}{\small
 \texttt{VerifiedImport($\Envelope$) at agent $B$:}\\
 \hspace*{1.5em}\texttt{// Hard preconditions (Definition~\ref{def:import-pre}, parts~1--5)}\\
-\hspace*{1.5em}\texttt{1. Resolve $\mathrm{pk}_I$ in KeyRegistry at $t_{\mathrm{issue}}$;}\\
-\hspace*{1.5em}\texttt{\ \ \ verify $\sigma$ over $\mathrm{canon}(W,h_{\mathrm{content}},\Theta_{\mathrm{issue}},\pi_{\mathrm{issue}},I,t_{\mathrm{issue}})$;}\\
+\hspace*{1.5em}\texttt{1. Resolve $\mathrm{pk}_I$ in KeyRegistry at $t_{\mathrm{issue}}$; verify $\sigma$ over $\mathrm{canon}(W,h_{\mathrm{content}},\Theta_{\mathrm{issue}},\pi_{\mathrm{issue}},I,t_{\mathrm{issue}})$;}\\
 \hspace*{1.5em}\texttt{\ \ recompute $h_{\mathrm{content}}$ from the carried payload and reject any mismatch.}\\
 \hspace*{1.5em}\texttt{2. Resolve $I$ in IssuerLog; obtain $\beta_{\Source}(I)$, $\beta_\tau(I)$.}\\
 \hspace*{1.5em}\texttt{3. Resolve $h_{\Theta_{\mathrm{issue}}}$ in TaxRegistry; if foreign taxonomy, resolve registered $T_{\Theta_{\mathrm{issue}}\to\Theta_B}$.}\\
@@ -540,8 +539,7 @@ If a hard verification precondition fails, no verified import is produced; the p
 \hspace*{1.5em}\texttt{10. Provenance: $\mathsf{Direct}_B(r')=\{\mathrm{id}(\Envelope)\}$,}\\
 \hspace*{1.5em}\texttt{\ \ \ $\Prov_B(r')=\{\mathrm{id}(\Envelope)\}\cup\widehat{\Prov}(\Envelope)$ (opaque-marked if fallback).}\\
 \hspace*{1.5em}\texttt{// Local audit-replay anchor (Definition~\ref{def:import}, part~7)}\\
-\hspace*{1.5em}\texttt{11. Append import-audit event with}\\
-\hspace*{1.5em}\texttt{\ \ \ $h_{\Envelope},h_{\Theta_{\mathrm{issue}}},h_T,\pi_{\mathrm{issue}},\rho,I,t_{\mathrm{issue}},h_{P_{\mathrm{imp}}}$ to local log.}\\
+\hspace*{1.5em}\texttt{11. Append import-audit event with $h_{\Envelope},h_{\Theta_{\mathrm{issue}}},h_T,\pi_{\mathrm{issue}},\rho,I,t_{\mathrm{issue}},h_{P_{\mathrm{imp}}}$ to local log.}\\
 \hspace*{1.5em}\texttt{12. Return $r'$.}
 }}
 \caption{Reader-oriented pseudocode for verified import. Lines map one-to-one to the formal clauses of Definitions~\ref{def:import-pre} and~\ref{def:import}; the definitions remain normative.}
@@ -633,7 +631,7 @@ A valid envelope is captured and re-imported into the same or another local agen
 \end{threat}
 
 \paragraph{Out-of-scope threats.}
-This paper does not address adversarial control of the trusted computing base components named in \S\ref{sec:trust-boundary}. A compromised key registry, translation-policy registry, issuer-trust log, or local policy registry breaks the corresponding audit check and invalidates the guarantees in \S\ref{sec:properties}. It also does not address content-correlated attacks on the carried record (an envelope can be perfectly signed and still carry materially misleading content), which is the analogue of \cite[Threat~5]{Carboni2026TimeVaryingCredibility} for the transport layer.
+This paper does not address adversarial control of the trusted computing base components named in \S\ref{sec:trust-boundary}. A compromised key registry, translation-policy registry, issuer-trust log, or local policy registry breaks the corresponding audit check and invalidates the guarantees in \S\ref{sec:properties}. It also does not address content-correlated attacks on the carried record (an envelope can be perfectly signed and still carry materially misleading content), which is the transport-layer analogue of the content-correlated adversarial-evidence scope boundary in \cite[\S~Future Work]{Carboni2026TimeVaryingCredibility}.
 
 \section{Audit Replay}
 \label{sec:audit}
@@ -642,7 +640,7 @@ This paper does not address adversarial control of the trusted computing base co
 \label{def:audit-env}
 Given an imported record $r'$ produced from envelope $\Envelope$ at agent $B$, envelope audit replay re-verifies every precondition of Definition~\ref{def:import-pre} and every step of Definition~\ref{def:import} against the trusted computing base.
 \begin{enumerate}
-\item \emph{Signature integrity and content binding.} The recorded $\mathrm{pk}_I$ resolves in $\mathsf{KeyRegistry}$ at $t_{\mathrm{issue}}$ and verifies $\sigma$, and the carried payload re-hashes to the signed content digest $h_{\mathrm{content}}$. Both must hold: the signature rejects a re-serialized witness, and the content recomputation rejects a payload swap committed under a freshly-signed envelope.
+\item \emph{Signature integrity and content binding.} The recorded $\mathrm{pk}_I$ resolves in $\mathsf{KeyRegistry}$ at $t_{\mathrm{issue}}$ and verifies $\sigma$, and the carried payload re-hashes to the signed content digest $h_{\mathrm{content}}$. Both must hold: the signature rejects an in-transit re-serialization of the witness, and the content recomputation rejects any payload swap that is not accompanied by the matching signed digest. If an admissible issuer freshly signs a misleading payload, content binding records that commitment but does not itself adjudicate truth.
 \item \emph{Issuer admissibility.} The recorded issuer $I$ resolves in $\mathsf{IssuerLog}$ at $t_{\mathrm{issue}}$.
 \item \emph{Taxonomy hash resolution.} $h_{\Theta_{\mathrm{issue}}}$ resolves in $\mathsf{TaxRegistry}$ to the canonical taxonomy object.
 \item \emph{Translation hash resolution.} If translation was applied, $h_{T_{\Theta_{\mathrm{issue}}\to\Theta_B}}$ resolves to a registered non-amplifying policy whose canonical hash matches the recorded value.
