@@ -343,6 +343,17 @@ A descendant's inscription is \emph{historically valid} and permanently so: at i
 
 Decay is operator- or policy-triggered; this paper does not specify automated trigger detection (clock-based temporal decay, attestation-expiry monitors). Automated triggers are compatible but each must emit an individually attested event --- there is no unattested decay. Decay also does not adjudicate content correctness, and it does not interact with cross-agent transport: a record that decays locally and is then exported carries its decayed class, but the transport boundary itself is the subject of a separate layer.
 
+\subsection{Why engineered records still lose provenance}
+\label{sec:exactness}
+
+An earlier framing of this work assumed source decay was a biological phenomenon with no engineered counterpart. The reasoning was natural: a human memory loses its source tag because cognition is lossy under load, whereas a software record stored as bound data --- content, source label, scalar valuation, credibility head, context, and provenance closure committed together --- does not erode. Left alone, the bytes are exact a decade later. Under that assumption the chain's immutability of $\Source(r)$ looked complete, and source decay looked like a feature imported from biology that engineered memory simply did not need.
+
+That assumption is wrong, but instructively so. Engineered memory does not forget the way a brain forgets --- diffusely, under cognitive pressure, with no identifiable event --- yet it loses provenance for two concrete reasons. The first is \emph{operational witness loss}: the record's bytes stay exact, but the world its witness points at decays. External-channel attestations expire, API credentials rotate, transparency logs and archives are pruned, registries are revoked, source classifiers are re-versioned. The source label still reads $\ext$, but the channel it names can no longer be verified. The record did not change; its witness became unverifiable. This is the failure surface the present paper addresses, and it is why the abstract leads with operational reality rather than with the biological analogy.
+
+The second reason is \emph{lossy transformation}: a memory system re-encodes its own stored records --- summarization, compression, embedding, schema migration, deduplication --- and a lossy re-encoding can drop part of the witness. That is an internal cause rather than an external one; it is the subject of separate future work (\S\ref{sec:future}), and the present paper does not treat it.
+
+So engineered memory is not immune to provenance loss --- but, unlike a brain, every instance of it has an identifiable cause and an identifiable moment. That is precisely what lets source decay be an \emph{explicit, attested, downward-only} operation in software when it cannot be one in cognition: the loss is not diffuse drift, so the demotion can be a logged event.
+
 \section{Connection to Biological Memory}
 \label{sec:biological}
 
@@ -379,6 +390,8 @@ Source decay gives the last row a concrete mechanism rather than a directional g
 \paragraph{Automated triggers.} Clock-based temporal decay and attestation-expiry monitors that emit individually attested decay events, with the trigger logic itself made auditable.
 
 \paragraph{Re-inscription identity.} This paper assigns a decayed record a fresh identity with a \texttt{decayed\_from} link. Whether some deployments instead want identity continuity --- ``the same memory, just less certain'' --- and how that interacts with append-only storage deserves dedicated treatment.
+
+\paragraph{Lossy memory transformation.} Source decay handles provenance loss from external operational causes --- a witness that became unverifiable. The sibling case is internal: a memory system that summarizes, compresses, embeds, migrates, or deduplicates its own records performs a lossy transformation that can itself drop part of the witness. Such a transformation should be modeled as a derivation under a transformation operation ceiling, with the scalar and class re-bounded as decay re-bounds them. Source decay and lossy transformation together would close the post-inscription lifecycle: provenance lost because a witness expired, and provenance lost because the system re-encoded its own record.
 
 \paragraph{The unified model.} With source downgrading, per-record valuation, time-varying credibility, context-dependent valuation, and source decay each specified independently, a combined manuscript can integrate the four source-axis layers under one model and one audit-replay regime.
 
