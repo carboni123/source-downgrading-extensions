@@ -32,6 +32,7 @@
 \newcommand{\Witness}{\mathsf{Witness}}
 \newcommand{\Required}{\mathsf{Required}}
 \newcommand{\Verifies}{\mathsf{Verifies}}
+\newcommand{\Recomputes}{\mathsf{Recomputes}}
 \newcommand{\Binds}{\mathsf{Binds}}
 \newcommand{\Authoritative}{\mathsf{Authoritative}}
 \newcommand{\AdmissibleDelta}{\mathsf{AdmissibleDelta}}
@@ -39,6 +40,10 @@
 \newcommand{\CanonWitness}{\mathsf{CanonWitness}}
 \newcommand{\CanonEvent}{\mathsf{CanonEvent}}
 \newcommand{\Hash}{\mathsf{Hash}}
+\newcommand{\ReplayOutcome}{\mathsf{ReplayOutcome}}
+\newcommand{\accept}{\ensuremath{\mathsf{accept}}}
+\newcommand{\quarantine}{\ensuremath{\mathsf{quarantine}}}
+\newcommand{\reject}{\ensuremath{\mathsf{reject}}}
 \newcommand{\Intervals}{\mathcal{I}}
 \newcommand{\Log}{\mathcal{L}}
 \newcommand{\meet}{\operatorname{meet}}
@@ -105,7 +110,7 @@ Source decay and lossy transformation are siblings, not synonyms. Source decay a
 \paragraph{Contributions.}
 \begin{enumerate}
 \item A five-case taxonomy for transformation outcomes: lossless, lossy-derived, metadata-preserving lossy, metadata-dropping, and partially corrupted witness (\S\ref{sec:taxonomy}).
-\item A formal transformation event and $\Transform$ operation that bind transformation kind, witness delta, policy snapshot, canonicalization version, content hashes, implementation identifier, and attestation (\S\ref{sec:operation}).
+\item A formal transformation event and $\Transform$ operation that bind transformation kind, witness delta, policy snapshot, canonicalization version, content and witness hashes, implementation identifier, and attestation (\S\ref{sec:operation}).
 \item A witness-delta model with explicit required-component, replay, binding, authoritative-field, and admissibility predicates (\S\ref{sec:witness-delta}).
 \item Threat models for transformation laundering and an audit-replay algorithm that makes those attacks observable (\S\ref{sec:threats}--\S\ref{sec:audit}).
 \item Six specification invariants for the transformation rule (\S\ref{sec:properties}).
@@ -196,7 +201,7 @@ A transformation policy $P$ fixes three deterministic serialization functions:
 \[
 \CanonContent_P(r),\quad \CanonWitness_P(r),\quad \CanonEvent_P(\epsilon).
 \]
-$\CanonContent_P$ serializes the content payload after policy-approved normalization. $\CanonWitness_P$ serializes the authoritative witness fields: source label, scalar valuation, credibility-log head, context identifier and policy hash, direct contributors, provenance closure, operation kind, and the policy hashes under which those fields were inscribed. $\CanonEvent_P$ serializes a transformation event, including policy hash, canonicalization version, implementation identifier, event time, content hashes, witness delta, authority identifier, and key identifier.
+$\CanonContent_P$ serializes the content payload after policy-approved normalization. $\CanonWitness_P$ serializes the authoritative witness fields: source label, scalar valuation, credibility-log head, context identifier and policy hash, direct contributors, provenance closure, operation kind, and the policy hashes under which those fields were inscribed. $\CanonEvent_P$ serializes a transformation event, including policy hash, canonicalization version, implementation identifier, event time, content hashes, witness hashes, witness delta, authority identifier, and key identifier.
 \end{definition}
 
 \begin{definition}[Verified losslessness]
@@ -240,7 +245,22 @@ holds only when the component's post-transform value matches the policy-canonica
 
 \begin{definition}[Binding and authoritative fields]
 \label{def:binding-authority}
-$\Binds_P(r_{\mathrm{post}},r_{\mathrm{pre}},\epsilon)$ holds when the event signature verifies under a key valid for event time $t$, the policy hash and canonicalization version resolve, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ equal the hashes of $\CanonContent_P(r_{\mathrm{pre}})$ and $\CanonContent_P(r_{\mathrm{post}})$, and the lineage core $\{\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},k,\pi,\nu\}$ is covered by the signed canonical event. $\Authoritative_P(c,r_{\mathrm{post}})$ holds when component $c$ is used to set a source class, scalar valuation, credibility head, context authority, or provenance closure rather than being stored only in metadata $\mu$.
+$\Binds_P(r_{\mathrm{post}},r_{\mathrm{pre}},\epsilon)$ holds when the event signature verifies under a key valid for event time $t$, the policy hash and canonicalization version resolve, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ equal the hashes of $\CanonContent_P(r_{\mathrm{pre}})$ and $\CanonContent_P(r_{\mathrm{post}})$, $w_{\mathrm{pre}}$ and $w_{\mathrm{post}}$ equal the hashes of $\CanonWitness_P(r_{\mathrm{pre}})$ and $\CanonWitness_P(r_{\mathrm{post}})$, and the lineage core $\{\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},w_{\mathrm{pre}},w_{\mathrm{post}},k,\pi,\nu\}$ is covered by the signed canonical event. $\Authoritative_P(c,r_{\mathrm{post}})$ holds when component $c$ is used to set one of the authoritative tuple fields $(x,s,\tau,\chi,\kappa,D,\Prov)$ rather than being stored only in metadata $\mu$.
+\end{definition}
+
+\begin{definition}[Deterministic component judgments]
+\label{def:component-judgments}
+The predicates $\Verifies_P$, $\Recomputes_P$, and $\Authoritative_P$ are checkable judgments over $(P,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$, not declarations made by the transformer:
+\begin{enumerate}[leftmargin=1.4em]
+\item Content verifies iff the event hash equals $\Hash(\CanonContent_P(r_{\mathrm{post}}))$ and, for lossless events, also equals $\Hash(\CanonContent_P(r_{\mathrm{pre}}))$.
+\item Source verifies iff the canonical source labels are equal. Canonical spelling changes are verification, not recomputation. Source recomputes iff the post-source label equals a class admitted by Definition~\ref{def:transform}; this permits downward recomputation or policy-equivalent normalization, never upward relabeling.
+\item Scalar verifies iff the scalar is unchanged and still lies in the post-source interval. Scalar recomputes iff it is the policy clip of the pre-transform scalar by $\zeta_P(k)$ and $u_{\Source(r_{\mathrm{post}})}$.
+\item Context verifies iff the context identifier and policy hash are unchanged and resolvable. Context recomputes only if $P$ registers $k$ as a context-changing transform and the new context-policy hash is signed in $\epsilon$.
+\item Provenance verifies iff the canonical provenance closure is unchanged. Provenance recomputes iff $\Prov(r_{\mathrm{post}})$ contains $\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\}$, every new direct contributor in $D(r_{\mathrm{post}})$ is signed in $\epsilon$ or already resolves in the local store, and no pre-transform provenance element is removed.
+\item Credibility verifies iff the credibility-log head is unchanged and replayable for the transformed content. Otherwise credibility recomputes only through the policy fallback ceiling $\chi^{\mathrm{fb}}_k$ or a registered credibility validator; the recomputed value is a credibility-side-channel result and cannot promote source.
+\item A component is authoritative exactly when changing it changes one of $(x,s,\tau,\chi,\kappa,D,\Prov)$ or a policy hash used to validate those fields. A copy of the same text in $\mu$ is annotation and is not authoritative.
+\end{enumerate}
+Thus $\Recomputes_P$ differs from a transformer assertion: replay independently recomputes the expected post-field from $r_{\mathrm{pre}}$, the signed event, and the policy snapshot, then compares that expected value with $r_{\mathrm{post}}$.
 \end{definition}
 
 \begin{definition}[Admissible delta]
@@ -281,10 +301,10 @@ The witness ceiling prevents the laundering error of taking the strongest readab
 A transformation event is a tuple
 \[
 \epsilon =
-\bigl(t,\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},
+\bigl(t,\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},w_{\mathrm{pre}},w_{\mathrm{post}},
 k,\Delta,\pi,\nu,\iota,A,a,\sigma\bigr),
 \]
-where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are policy-canonical content hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\pi$ is the transformation-policy hash, $\nu$ is the canonicalization version, $\iota$ is the transform implementation identifier and version, $A$ is the authorizing transformation authority, $a$ is the signing-key identifier, and $\sigma$ is an attestation over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$. The authority attests to the canonical event fields and witness delta; it does not attest semantic faithfulness unless $P$ registers a separate faithfulness predicate. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}. The security argument assumes signatures secure against adaptive chosen-message forgery in the standard sense \cite{GoldwasserMicaliRivest1988}.
+where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are policy-canonical content hashes, $w_{\mathrm{pre}}$ and $w_{\mathrm{post}}$ are policy-canonical witness hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\pi$ is the transformation-policy hash, $\nu$ is the canonicalization version, $\iota$ is the transform implementation identifier and version, $A$ is the authorizing transformation authority, $a$ is the signing-key identifier, and $\sigma$ is an attestation over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$. The signature attests to the transformation event, including the post-content and post-witness commitments; the post-record itself is admitted only when replay recomputes those commitments from the supplied $r_{\mathrm{post}}$. The authority does not attest semantic faithfulness unless $P$ registers a separate faithfulness predicate. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}. The security argument assumes signatures secure against adaptive chosen-message forgery in the standard sense \cite{GoldwasserMicaliRivest1988}.
 \end{definition}
 
 The single-input core kind enumeration includes \texttt{lossless}, \texttt{summarization}, \texttt{lossy\_compression}, \texttt{embedding\_artifact}, \texttt{schema\_migration}, and \texttt{export}. A deployment may register more kinds, but each kind must fix a class ceiling $\beta_P(k)$ and scalar ceiling $\zeta_P(k)$ in the transformation-policy snapshot. Many-to-one deduplication is discussed below as an extension, not as part of the core soundness theorem.
@@ -300,7 +320,7 @@ A transformation policy $P$ fixes the registered kind enumeration, the source-cl
 
 \begin{definition}[Transform]
 \label{def:transform}
-The operation $\Transform_P(r_{\mathrm{pre}},\epsilon)$ produces a post-transform record $r_{\mathrm{post}}$ or rejects the event. Admission first resolves $P$ from $\pi$, verifies $\sigma$ under key $a$ valid for event time $t$, verifies $\iota$ against the implementation registry, recomputes $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ from $\CanonContent_P$, and checks $\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$.
+The operation $\Transform_P(r_{\mathrm{pre}},\epsilon)$ produces a post-transform record $r_{\mathrm{post}}$ or rejects the event. Admission first resolves $P$ from $\pi$, verifies $\sigma$ under key $a$ valid for event time $t$, verifies $\iota$ against the implementation registry, recomputes $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ from $\CanonContent_P$, recomputes $w_{\mathrm{pre}}$ and $w_{\mathrm{post}}$ from $\CanonWitness_P$, and checks $\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$.
 
 If $k=\texttt{lossless}$, admission requires Definition~\ref{def:lossless} and $\Delta(c)=\mathrm{verified}$ for every $c\in\Required_P(k)$. On admission, the transformation is integrity-transparent:
 \[
@@ -333,6 +353,9 @@ Credibility carries unchanged only if the credibility head remains verified for 
 
 \paragraph{Lineage, authority, and semantic fidelity.}
 $\Transform_P$ establishes two things: lineage integrity and authority non-amplification. It does not establish semantic fidelity. A bad summary can be a valid low-authority derived record if the event honestly records how it was produced and the resulting authority is bounded. Conversely, a faithful summary still cannot retain a higher source class than the transform ceiling permits. Semantic-faithfulness checks may be added as model- or task-level validators, but their scores are credibility annotations unless a separate policy explicitly admits them; they cannot promote source authority.
+
+\paragraph{Signed coverage condition.}
+Every authoritative post-record field must be either committed by $w_{\mathrm{post}}$, recomputable from signed event fields plus $P$, or independently checked against $r_{\mathrm{pre}}$, $P$, and $\epsilon$ during replay. A post-record mutation that leaves source/scalar below their numeric bounds is still unauthorized if it changes $\CanonWitness_P(r_{\mathrm{post}})$ or violates a recomputation judgment. Numeric non-amplification is therefore necessary but not sufficient for acceptance.
 
 \paragraph{Embeddings.}
 The default policy treats an embedding as an index artifact, not as an authoritative content record, matching the information-retrieval use of vector representations for scoring and retrieval \cite{SaltonWongYang1975,ManningRaghavanSchutze2008}. If the original record remains available and the embedding only points to it, no source re-inscription occurs. If the embedding becomes the only surviving representation, the artifact is not admitted as an authoritative memory record by the core rule. A deployment that wants vector-only memories must register a separate \texttt{embedding\_artifact} kind with explicit content semantics, component requirements, and a low transform ceiling.
@@ -398,8 +421,10 @@ Given a transformed record $r_{\mathrm{post}}$ produced from $r_{\mathrm{pre}}$ 
 \item the transformation event attestation verifies over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$;
 \item $k$, $\beta_P(k)$, $\zeta_P(k)$, $\Required_P(k)$, and $\gamma_P(\Delta,k)$ resolve deterministically from $P$;
 \item $h_{\mathrm{pre}}=\Hash(\CanonContent_P(r_{\mathrm{pre}}))$ and $h_{\mathrm{post}}=\Hash(\CanonContent_P(r_{\mathrm{post}}))$;
+\item $w_{\mathrm{pre}}=\Hash(\CanonWitness_P(r_{\mathrm{pre}}))$ and $w_{\mathrm{post}}=\Hash(\CanonWitness_P(r_{\mathrm{post}}))$;
 \item $\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ holds;
 \item every dropped or unverified component is absent from authoritative fields and present only as annotation;
+\item every authoritative field of $r_{\mathrm{post}}$ is covered by the signed coverage condition above;
 \item for $k=\texttt{lossless}$, Definition~\ref{def:lossless} holds and the authoritative fields match those of $r_{\mathrm{pre}}$;
 \item for $k\ne\texttt{lossless}$, $\Source(r_{\mathrm{post}})\preceq\meet(\Source(r_{\mathrm{pre}}),\beta_P(k),\gamma_P(\Delta,k))$;
 \item $\tau(r_{\mathrm{post}})\le\min(\tau(r_{\mathrm{pre}}),\zeta_P(k),u_{\Source(r_{\mathrm{post}})})$;
@@ -407,6 +432,17 @@ Given a transformed record $r_{\mathrm{post}}$ produced from $r_{\mathrm{pre}}$ 
 \item $\Prov(r_{\mathrm{post}})\supseteq\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\}$ for lossy kinds.
 \end{enumerate}
 If any registry snapshot, canonicalization version, implementation identifier, or key state is unavailable, the replay result is reject or quarantine, not accept.
+\end{definition}
+
+\begin{definition}[Replay outcomes]
+\label{def:outcomes}
+$\ReplayOutcome_P(r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ has three outcomes:
+\begin{enumerate}[leftmargin=1.4em]
+\item $\accept$: the record is admitted as an authoritative transformed record because Definition~\ref{def:audit} accepts.
+\item $\quarantine$: the content may be stored only as non-authoritative metadata or source-uncertain content. Quarantine is permitted for missing local policy snapshots, unavailable older canonicalization versions, unavailable implementation metadata, unavailable key-status evidence, or dropped/unverified witness components when the event does not assert a verified authoritative transformation.
+\item $\reject$: the record is not admitted into the memory store. Rejection is required for invalid signatures, hash mismatches against supplied content or witness, unresolved policy hashes in a record that claims authoritative transformation, upward source or scalar amplification, false lossless claims, forged key identifiers, or any authoritative field outside the signed coverage condition.
+\end{enumerate}
+Quarantine is therefore a retention mode for unauthoritative content, not a weaker form of acceptance.
 \end{definition}
 
 \section{Properties}
@@ -429,7 +465,7 @@ Dropped or unverified witness components cannot support authoritative fields. Th
 
 \begin{specinvariant}[Transformation-event integrity]
 \label{inv:event}
-Every lossy transformation event is attested and records transformation kind, content hashes, witness delta, policy hash, canonicalization version, implementation identifier, authority, and key identifier. Silent transformation is not a verified transformation.
+Every lossy transformation event is attested and records transformation kind, content hashes, witness hashes, witness delta, policy hash, canonicalization version, implementation identifier, authority, and key identifier. Silent transformation is not a verified transformation.
 \end{specinvariant}
 
 \begin{specinvariant}[No laundering by transformation]
@@ -462,11 +498,11 @@ Audit replay checks $\AdmissibleDelta_P$, which requires every dropped or unveri
 
 \begin{proposition}[Tamper rejection]
 \label{prop:tamper}
-Assuming the event signature cannot be forged and the policy hash resolves to an immutable policy snapshot, any modification to $k$, $\Delta$, $\pi$, $\nu$, $\iota$, $h_{\mathrm{pre}}$, $h_{\mathrm{post}}$, authority/key identifiers, or authoritative post-record fields is rejected or quarantined by $\AuditReplay_P$ unless the modified event is re-signed by an authorized key and still satisfies Definition~\ref{def:audit}.
+Assuming the event signature cannot be forged and the policy hash resolves to an immutable policy snapshot, any modification to $k$, $\Delta$, $\pi$, $\nu$, $\iota$, $h_{\mathrm{pre}}$, $h_{\mathrm{post}}$, $w_{\mathrm{pre}}$, $w_{\mathrm{post}}$, authority/key identifiers, or authoritative post-record fields is rejected or quarantined by $\AuditReplay_P$ unless the modified event is re-signed by an authorized key and still satisfies Definition~\ref{def:audit}.
 \end{proposition}
 
 \begin{proof}
-Changes to signed event fields invalidate $\sigma$ unless an authorized signer creates a new event. Changes to policy, canonicalization, implementation, or key identifiers fail deterministic registry resolution if they do not match the pinned snapshot. Changes to content hashes fail the canonical-hash recomputation check. Changes to authoritative record fields fail either the admissible-delta replay checks or the source/scalar/credibility/context/provenance bounds.
+Changes to signed event fields invalidate $\sigma$ unless an authorized signer creates a new event. Changes to policy, canonicalization, implementation, or key identifiers fail deterministic registry resolution if they do not match the pinned snapshot. Changes to content or witness hashes fail canonical recomputation. Changes to authoritative record fields either change $\Hash(\CanonWitness_P(r_{\mathrm{post}}))$, violate the signed coverage condition, fail the admissible-delta replay checks, or fail the source/scalar/credibility/context/provenance bounds.
 \end{proof}
 
 \begin{proposition}[No silent re-encoding]
