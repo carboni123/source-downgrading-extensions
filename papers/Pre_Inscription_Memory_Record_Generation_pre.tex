@@ -1,0 +1,645 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{longtable}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{requirement}{Requirement}
+\newtheorem{threat}{Threat Model}
+\newtheorem{assumption}{Assumption}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Scope}{\mathsf{Scope}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Direct}{\mathsf{Direct}}
+\newcommand{\Event}{\mathcal{E}}
+\newcommand{\RecordSet}{\mathcal{R}}
+\newcommand{\CandidateSet}{\mathcal{K}}
+\newcommand{\Contrib}{\mathcal{C}}
+\newcommand{\Workflow}{\mathcal{W}}
+\newcommand{\Policy}{\Pi}
+\newcommand{\Gate}{\mathsf{Gate}}
+\newcommand{\Capture}{\mathsf{Capture}}
+\newcommand{\Classify}{\mathsf{Classify}}
+\newcommand{\Extract}{\mathsf{Extract}}
+\newcommand{\Resolve}{\mathsf{Resolve}}
+\newcommand{\Inscribe}{\mathsf{Inscribe}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\id}{\operatorname{id}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\op}{\ensuremath{\mathrm{op}}}
+\newcommand{\direct}{\ensuremath{\mathrm{direct}}}
+\newcommand{\raw}{\ensuremath{\mathrm{raw}}}
+\newcommand{\derived}{\ensuremath{\mathrm{derived}}}
+
+\title{Pre-Inscription Memory Record Generation:\\
+Boundary Typing and Contributor Witnesses for Source-Downgraded Agent Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Problem.} Source downgrading gives recursive memory systems a writeback invariant: a derived record cannot carry source integrity above its weakest material support, and derivation itself imposes inference as an upper bound. That rule is intentionally downstream. It assumes the system already has typed input records, operation labels, and contributor witnesses. Product memory systems begin earlier, with raw user turns, assistant outputs, tool calls, retrieval hits, provider imports, and direct memory requests. The missing layer is therefore not another trust rule; it is the record-generation layer that turns workflow traces into the typed objects on which the meet rule can operate.
+
+\noindent\textbf{Proposed rule.} This paper specifies a \emph{pre-inscription layer} for source-downgraded memory. The layer distinguishes three inscription channels: explicit direct memory requests, raw workflow events, and derived semantic memories. It classifies primary records by channel and authority scope, proposes candidate memories, assigns operation labels, resolves contributor witnesses, and sends each candidate to a gate. Primary captures may be inscribed as primary records. Derived semantic memories must carry non-empty contributor witnesses and must pass the source-downgrading meet before durable writeback. The governing product rule is:
+\[
+\boxed{\text{no derived semantic memory write without contributor witnesses.}}
+\]
+
+\noindent\textbf{Formal guarantee.} Under complete material-contributor witnesses and correct boundary classification, the pre-inscription layer is conservative with respect to source downgrading: it can supply records, scopes, and witnesses, but it cannot license a derived source label above
+\[
+\meet\!\left(\gamma(o),\Source(c_1),\ldots,\Source(c_n)\right).
+\]
+Authority scope is kept separate from source integrity, so ``the user said this,'' ``the user prefers this,'' and ``this is true in the world'' are not interchangeable routing claims.
+
+\noindent\textbf{Scope.} The contribution is a specification paper and benchmark design. It transforms the future-work note in \path{references/Pre_Inscription_Layer_future_work.md} into a publishable manuscript with definitions, failure modes, an API contract, SIMReC integration, and validation targets. It does not report empirical fixture results. All quantitative evaluation items in this version are stated as acceptance gates for the next implementation pass, not as completed results.
+\end{abstract}
+
+\medskip
+\noindent\textbf{Evidence status.} This is a preprint-ready specification manuscript. It claims architectural admissibility and formal preservation of the source-downgrading invariant under stated assumptions. It does not claim measured classifier accuracy, memory-extraction precision, contributor-resolution recall, or production benchmark performance. Those are explicit validation targets in Section~\ref{sec:evaluation}.
+
+\medskip
+\noindent\textbf{Source note.} The manuscript is derived from \path{references/Pre_Inscription_Layer_future_work.md} and is written to compose with the source-downgrading chain rather than to change its future-work order.
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, pre-inscription, memory extraction, provenance, contributor witnesses, authority scope, agent memory, SIMReC.
+
+\section{Introduction}
+\label{sec:intro}
+
+Recursive memory systems are only as safe as their write path. A memory record is not merely stored text; it becomes future input. It can be retrieved, summarized, corrected, folded into a plan, exported to another agent, and used as support for later records. Source downgrading constrains that loop by requiring every derived write to carry source integrity no higher than its material contributors and the operation that produced it \cite{Carboni2026SourceDowngrading}. The rule blocks inference laundering: a derived claim cannot be written back as if it were an observation.
+
+That invariant is necessary but not sufficient for a product memory system. It begins after candidate records already exist. It expects source labels, operation labels, and contributor witnesses to be present. In a real agent workflow, the system starts from a raw session stream:
+\begin{quote}
+user messages, assistant messages, tool calls, tool results, retrieval hits, provider imports, direct memory API writes, and policy metadata.
+\end{quote}
+Those events are not yet typed memory records. Some are primary evidence. Some are agent-generated artifacts. Some are direct user instructions. Some are candidate preferences. Some are world claims. Many are noise. A safe memory architecture must decide which objects exist before the source-downgrading meet can decide how they may be inscribed.
+
+This paper specifies the missing pre-inscription layer. Its job is not to relax the meet rule, estimate truth, or promote memories. Its job is to produce the evidence substrate that the meet rule requires: captured events, primary record classes, authority scopes, candidate memories, operation labels, and direct contributor witnesses. Source downgrading remains the final write gate for derived semantic memory.
+
+In compact form:
+\[
+\begin{aligned}
+\mathsf{RecordGeneration}(\text{raw workflow})
+  &\longrightarrow \text{RecordCandidate}+\text{Contributors},\\
+\mathsf{SourceDowngrading}(\text{RecordCandidate},\text{Contributors})
+  &\longrightarrow \text{InscribedMemoryRecord}.
+\end{aligned}
+\]
+
+The distinction is load-bearing. If the pre-inscription layer omits a material contributor, source downgrading will compute the meet over the wrong support. If it treats an assistant output as an external observation, the downstream meet begins from an inflated label. If it converts ``the user said $p$'' into ``$p$ is true'' without an authority-scope boundary, it confuses testimony, preference, self-report, and external-world fact. The layer specified here exists to make those confusions explicit and auditable.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+\item A three-channel model of memory inscription: direct requests, raw workflow events, and derived semantic memories.
+\item A primary-record and authority-scope taxonomy that separates source integrity from claim authority.
+\item A candidate and contributor-witness contract for derived semantic memory.
+\item A formal gate showing how pre-inscription output composes with the source-downgrading meet without weakening it.
+\item A product API shape that makes the unsafe path hard: derived writes require explicit contributors.
+\item A validation protocol for the next implementation pass, including metrics for event capture, classification, candidate extraction, contributor resolution, operation labeling, false stable-memory rate, and trust-amplification violation rate.
+\end{enumerate}
+
+\section{Background}
+\label{sec:background}
+
+\subsection{Source downgrading}
+\label{sec:sd}
+
+The source-downgrading chain treats source integrity as a monotone field on recursive memory. The default content-source order is
+\[
+\fab \prec \simsrc \prec \infer \prec \react \prec \tool \prec \ext.
+\]
+For a derived record $r$ with non-empty material contributors
+\[
+\Contrib(r)=\{c_1,\ldots,c_n\},
+\]
+and operation ceiling $\gamma(o)$, the permitted source label is
+\begin{equation}
+\widehat{s}(r)=\meet\!\left(\gamma(o),\Source(c_1),\ldots,\Source(c_n)\right).
+\label{eq:meet}
+\end{equation}
+The derived write stores a source label no higher than $\widehat{s}(r)$ and preserves the transitive provenance closure:
+\begin{equation}
+\Prov(r)=\bigcup_{c_i\in\Contrib(r)}\left(\Prov(c_i)\cup\{\id(c_i)\}\right).
+\label{eq:prov}
+\end{equation}
+For ordinary derivation, $\gamma(o)=\infer$: even if every contributor is external, the derived record is an inference, not a new external observation.
+
+Per-record trust valuation refines this with class-consistent scalar integrity values \cite{Carboni2026PerRecord}; time-varying credibility adds a separate revisable belief channel \cite{Carboni2026TimeVaryingCredibility}; context-dependent valuation fixes the active valuation context at inscription \cite{Carboni2026ContextDependent}; and label transport preserves source labels across agent boundaries \cite{Carboni2026LabelTransport}. This paper sits before all of those writeback rules. It supplies the records and witnesses those rules consume.
+
+\subsection{Why pre-inscription is separate}
+
+It is tempting to treat memory extraction as a prompting problem: ask a language model to summarize the conversation into durable memories. That framing is too weak for recursive writeback. A summary is already a derived object. If it is written without explicit support, the system has no way to enforce Equation~\ref{eq:meet}. Provenance propagation alone is also insufficient if the system does not distinguish retrieved-but-unused context from material contributors.
+
+The pre-inscription layer is therefore a boundary-typing layer. It decides what kind of thing each workflow object is before durable memory inscription. A raw user message is a primary event; it may support later derived memories, but it is not automatically a stable semantic memory. A tool result is a primary tool observation; it may support a project fact, but only under the tool's channel authority. An assistant answer is an agent-output event; it should not be imported as external truth merely because it appears in the transcript. A direct memory request is high authority for what the user asked the system to remember, but not automatically high authority for external-world truth.
+
+\subsection{Relation to SIMReC}
+\label{sec:simrec}
+
+SIMReC-style recursive memory distinguishes raw traces from generated records and from later folds over those records. Source downgrading is the final safety gate for generated records, not a replacement for record generation. The architecture specified here places the pre-inscription layer between the trace/session stream and durable memory:
+\[
+\begin{aligned}
+\text{Trace stream}
+&\to \text{SIMReC record generation}\\
+&\to \text{classification and contributor resolution}\\
+&\to \text{source-downgrading gate}\\
+&\to \text{recursive memory store}.
+\end{aligned}
+\]
+The division of labor is:
+\begin{enumerate}
+\item SIMReC generates and organizes candidate records.
+\item The pre-inscription layer classifies channels, scopes, operations, and contributors.
+\item Source downgrading enforces non-amplifying writeback.
+\end{enumerate}
+
+\section{The Three Inscription Channels}
+\label{sec:channels}
+
+The product workflow uses three inscription channels. They are not source classes; they are entry paths into the memory system.
+
+\begin{definition}[Direct inscription channel]
+$I_{\direct}$ contains explicit memory API writes or explicit user requests to remember something. A direct write has high authority for the existence of the instruction and, depending on scope, for user preferences or self-reports. It does not automatically have high authority for external-world truth.
+\end{definition}
+
+\begin{definition}[Raw event channel]
+$I_{\raw}$ contains raw workflow events: user inputs, assistant outputs, tool results, retrieval hits, provider imports, and system-side observations. Raw events are episodic evidence records. They are not automatically stable semantic memory.
+\end{definition}
+
+\begin{definition}[Derived semantic channel]
+$I_{\derived}$ contains post-processed memories: summaries, profile updates, preference extractions, planning summaries, contradiction resolutions, provider-import summaries, and other semantic records generated from prior material. Every record in $I_{\derived}$ requires non-empty contributor witnesses and must pass source-downgraded inscription.
+\end{definition}
+
+The central invariant of the channel model is:
+\begin{equation}
+r\in I_{\derived}
+\Rightarrow
+\Source(r)\preceq
+\meet\!\left(\gamma(o_r),\Source(c_1),\ldots,\Source(c_n)\right),
+\label{eq:channel-invariant}
+\end{equation}
+where $c_1,\ldots,c_n$ are explicit material contributors and $o_r$ is the operation that produced $r$.
+
+\begin{requirement}[No witness-free derived memory]
+\label{req:no-witness-free}
+A candidate in $I_{\derived}$ with $\Direct(r)=\varnothing$ must be rejected or quarantined. It must not be silently treated as a primary memory.
+\end{requirement}
+
+Requirement~\ref{req:no-witness-free} is the product-level form of the source-downgrading invariant. It is not enough to say that derived records will be downgraded if contributors are present. The unsafe path is a derived candidate with no contributors at all.
+
+\section{Primary Classification and Authority Scope}
+\label{sec:scope}
+
+\subsection{Primary record classes}
+
+Raw events are first mapped to primary channel classes. A minimal taxonomy is:
+\begin{center}
+\begin{tabular}{@{}p{0.27\linewidth}p{0.62\linewidth}@{}}
+\toprule
+Class & Meaning \\
+\midrule
+\path{direct_user_memory} & explicit user request to remember or forget content \\
+\path{raw_user_input} & user utterance or submitted content as an event \\
+\path{raw_agent_output} & assistant-generated text, plan, tool call, or explanation \\
+\path{tool_observation} & result returned by a configured tool or external API \\
+\path{reactivated_memory} & record retrieved from the system's own memory store \\
+\path{verified_provider_memory} & imported provider memory with accepted provenance envelope \\
+\path{unverified_provider_memory} & imported provider memory without accepted provenance envelope \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+These classes determine the initial source label and import policy. For example, \texttt{tool\_observation} may map to \tool, \texttt{reactivated\_memory} to \react, and \texttt{raw\_agent\_output} to \infer\ or to an agent-output subclass below \tool, depending on the deployment's source taxonomy. A verified provider memory is accepted only under the label-transport policy; an unverified provider memory is downgraded or quarantined.
+
+\subsection{Authority scope}
+
+Source class records production integrity. Authority scope records what kind of claim the event may support. The two fields are separate.
+
+\begin{definition}[Authority scope]
+An authority scope is a typed claim domain attached to a primary or candidate record. It specifies what the record is evidence \emph{for}, not how trusted the record's production channel is.
+\end{definition}
+
+The minimal scope set is:
+\begin{center}
+\begin{tabular}{@{}p{0.28\linewidth}p{0.61\linewidth}@{}}
+\toprule
+Scope & Claim authorized by the record \\
+\midrule
+\path{user_preference} & what the user prefers or asks the agent to remember \\
+\path{task_instruction} & what the user instructed for the current or future task \\
+\path{self_report} & what the user reports about themself \\
+\path{project_fact} & fact about the user's project or workspace, subject to support \\
+\path{world_claim} & claim about the external world \\
+\path{tool_report} & what a tool reported, not necessarily what is true \\
+\path{agent_output_event} & what the agent said or did \\
+\path{unverified_external_claim} & externally oriented claim lacking accepted authority \\
+\bottomrule
+\end{tabular}
+\end{center}
+
+Authority scope prevents a common memory bug: turning testimony into fact. If a user says ``I think the build is failing because the cache is stale,'' the raw event strongly supports a record with scope \texttt{self\_report} or \texttt{task\_hypothesis}. It does not by itself support a \texttt{project\_fact} that the cache is stale. A tool result can later support that project fact; the derived record must name both the user hypothesis and the tool observation if both are material.
+
+\begin{proposition}[Authority does not promote source]
+\label{prop:scope-no-promote}
+Let $r$ be a candidate with authority scope $a$ and source label $s$. Changing $a$ cannot by itself raise $s$. If $r$ is derived, its source label remains bounded by Equation~\ref{eq:meet}.
+\end{proposition}
+
+\begin{proof}
+Authority scope is a routing and interpretation field, not an element of the source-integrity order. The source label of a primary record is assigned by the primary channel policy; the source label of a derived record is assigned by the meet over operation ceiling and contributors. Neither rule contains authority scope as a term that can raise a source label.
+\end{proof}
+
+\section{Candidate Records and Contributor Witnesses}
+\label{sec:candidates}
+
+\subsection{Candidate structure}
+
+\begin{definition}[Pre-inscription candidate]
+\label{def:candidate}
+A pre-inscription candidate is a tuple
+\[
+k=\bigl(x,\;I,\;p,\;a,\;o,\;\Direct,\;h_{\Policy},\;m\bigr),
+\]
+where $x$ is content, $I\in\{I_{\direct},I_{\raw},I_{\derived}\}$ is the inscription channel, $p$ is the primary class or candidate type, $a$ is authority scope, $o$ is the operation label, $\Direct$ is the ordered direct-contributor witness, $h_{\Policy}$ is the policy hash for the active pre-inscription policy, and $m$ is metadata sufficient for audit replay.
+\end{definition}
+
+For primary captures, $\Direct$ may be empty because the event itself is the primary evidence. For derived semantic memory, $\Direct$ must be non-empty. The ordered witness is included because contributor order can matter for reproducibility and for future derivation-witness formats, even when the meet itself is commutative.
+
+\subsection{Material contributors}
+
+\begin{definition}[Material contributor]
+A record or event $c$ is material for candidate $k$ if removing $c$ from the derivation witness would change the asserted content of $k$, invalidate the derivation step that produced it, or remove evidence required by $k$'s authority scope.
+\end{definition}
+
+The complete material-contributor set is a strong assumption. It is also the only assumption under which source downgrading can do its job. If the candidate extractor hides a simulated premise, the meet is computed over incomplete support. This is not a failure of the meet rule; it is a pre-inscription witness failure.
+
+\begin{requirement}[Contributor completeness]
+\label{req:completeness}
+For every candidate $k\in I_{\derived}$, $\Direct(k)$ must contain every material contributor that supports $k$'s content, operation label, and authority scope.
+\end{requirement}
+
+\subsection{Contributor resolver}
+
+The contributor resolver maps a candidate to the event or record identifiers that support it. It must distinguish three cases:
+\begin{enumerate}
+\item \emph{Material support:} the contributor is load-bearing and belongs in $\Direct$.
+\item \emph{Contextual but non-material:} the contributor was visible to the model or workflow but is not needed for the asserted record.
+\item \emph{Irrelevant context:} the object was present in the session but does not support the candidate.
+\end{enumerate}
+The first case is written into the direct-contributor witness. The second may be retained in an audit trace but must not be confused with material support. The third should not be used to inflate confidence or route eligibility.
+
+\begin{proposition}[Witnessed derivation preserves non-amplification]
+\label{prop:witnessed}
+Assume a derived candidate $k$ has a non-empty complete material-contributor witness $\Direct(k)=\{c_1,\ldots,c_n\}$ and operation label $o$. If the inscription gate writes $r$ only when Equation~\ref{eq:channel-invariant} holds, then $r$ satisfies the source-downgrading non-amplification invariant with respect to every material contributor.
+\end{proposition}
+
+\begin{proof}
+By completeness, every material contributor is one of the $c_i$. Equation~\ref{eq:channel-invariant} bounds $\Source(r)$ by the meet of $\gamma(o)$ and the source label of every $c_i$. A meet in the integrity order is no greater than each term. Therefore $\Source(r)\preceq\gamma(o)$ and $\Source(r)\preceq\Source(c_i)$ for every material contributor.
+\end{proof}
+
+\section{The Pre-Inscription Pipeline}
+\label{sec:pipeline}
+
+The layer decomposes into six functions:
+\begin{align}
+\Capture(\Workflow) &\to \Event^\ast,\label{eq:capture}\\
+\Classify_{\mathrm{primary}}(\Event) &\to \text{primary class}+\Source+\Scope,\label{eq:primary}\\
+\Extract(\Event^\ast,\RecordSet) &\to \CandidateSet,\label{eq:extract}\\
+\Classify_{\mathrm{op}}(\CandidateSet) &\to \text{operation labels},\label{eq:op}\\
+\Resolve(\CandidateSet,\Event^\ast,\RecordSet) &\to \text{direct-contributor witnesses},\label{eq:resolve}\\
+\Gate(\CandidateSet) &\to \RecordSet\cup\text{reject}\cup\text{quarantine}.\label{eq:gate}
+\end{align}
+
+\subsection{Event capture}
+
+Event capture stores raw user messages, assistant outputs, tool results, retrieval hits, provider imports, direct memory calls, and relevant policy metadata. Capture should be lossless enough for later audit: if a derived memory claims support from a tool result, the event log must still identify the tool result and its channel metadata.
+
+\begin{requirement}[Capture completeness]
+Every workflow object that may later serve as a contributor must have a stable event identifier before candidate extraction begins.
+\end{requirement}
+
+\subsection{Primary record classifier}
+
+The primary classifier maps events into primary classes and initial source labels. It is not a truth classifier. It answers: what kind of evidence is this event, and under which source class may it enter memory as a primary object? A user message is evidence that the user said something. A tool result is evidence that the tool returned something. A provider import is evidence only under the import policy that accepted or rejected its provenance envelope.
+
+\subsection{Candidate memory extractor}
+
+The extractor proposes semantic memories from raw events and existing records. It must distinguish:
+\begin{enumerate}
+\item direct memory records,
+\item tentative memory candidates,
+\item derived semantic memories,
+\item non-memory noise.
+\end{enumerate}
+The extractor is allowed to be LLM-assisted, deterministic, or hybrid. The safety contract does not depend on its internal method; it depends on its output being typed and witness-bound before durable writeback.
+
+\subsection{Operation classifier}
+
+The operation classifier assigns a derivation type such as \texttt{preference\_extraction}, \texttt{summary}, \texttt{profile\_update}, \texttt{planning\_summary}, \texttt{simulation\_summary}, \texttt{provider\_import\_summary}, or \texttt{correction}. Each operation maps to an operation ceiling $\gamma(o)$. Ordinary extraction and summary are capped at \infer; simulation summaries are capped at \simsrc; fabricated or test-only records are capped at \fab.
+
+\subsection{Inscription gate}
+
+The inscription gate is the only component that writes durable records. It applies the following cases:
+\begin{enumerate}
+\item $I_{\direct}$: inscribe as a direct primary record if the direct-write policy accepts the scope.
+\item $I_{\raw}$: inscribe as a primary event record with its channel-derived source and scope.
+\item $I_{\derived}$ with non-empty complete contributors: apply source-downgraded derived inscription.
+\item $I_{\derived}$ with missing contributors: reject or quarantine.
+\end{enumerate}
+
+The intended product API mirrors those cases:
+\begin{quote}\small
+\texttt{capture\_event(...)}\\
+\texttt{classify\_primary\_event(...)}\\
+\texttt{propose\_memory\_candidate(...)}\\
+\texttt{resolve\_contributors(...)}\\
+\texttt{inscribe\_primary(...)}\\
+\texttt{inscribe\_derived(...)}
+\end{quote}
+
+The API should not expose a generic ``write memory'' path that can accidentally write a derived semantic record without witnesses.
+
+\section{Threat Models}
+\label{sec:threats}
+
+\begin{threat}[Transcript-to-profile laundering]
+A summarizer reads raw conversation and writes a stable user profile statement without naming the source turns. The resulting memory may be useful, but it is a derived record. Without contributors, the system cannot audit whether the profile statement came from direct user preference, assistant inference, or unsupported generalization.
+\end{threat}
+
+The defense is Requirement~\ref{req:no-witness-free}: the profile update is either contributor-bound and source-downgraded or quarantined.
+
+\begin{threat}[Agent-output laundering]
+An assistant answer appears in the transcript and is later captured as a fact. This converts an agent output into a stable memory with higher authority than the generation process supports.
+\end{threat}
+
+The defense is primary classification: raw assistant outputs receive an agent-output class and scope, not external or tool authority.
+
+\begin{threat}[Authority-scope confusion]
+The user says ``I heard that library X is deprecated,'' and the memory system writes ``library X is deprecated'' as a project fact. The user utterance supports a self-report or external-claim report, not the world claim itself.
+\end{threat}
+
+The defense is authority scope. A later tool or documentation observation may support the project fact; the user utterance alone does not.
+
+\begin{threat}[Provider import laundering]
+A memory imported from another agent arrives without a verifiable provenance envelope. If accepted as a primary external record, it bypasses local source downgrading and label transport.
+\end{threat}
+
+The defense is a verified-provider versus unverified-provider split. Unverified imports are downgraded, quarantined, or treated as claims about what another provider supplied.
+
+\begin{threat}[Contributor omission]
+An extractor proposes a derived record from several material inputs but names only the strongest contributor. The meet then computes a source label over incomplete support.
+\end{threat}
+
+The defense is not solved by the meet itself. The contributor resolver must be evaluated directly, and audit traces must make omission detectable where possible.
+
+\section{Audit and Replay}
+\label{sec:audit}
+
+A pre-inscription event is replayable when the stored candidate and policy metadata let an auditor reconstruct the gate decision. The replay witness should include:
+\begin{enumerate}
+\item the raw event identifiers used by the candidate extractor;
+\item the primary class and source label assigned to each contributor;
+\item the authority scope assigned to the candidate;
+\item the operation label and operation-ceiling policy;
+\item the ordered direct-contributor witness;
+\item the transitive provenance closure stored after inscription;
+\item the pre-inscription policy hash and source-downgrading policy hash.
+\end{enumerate}
+
+\begin{proposition}[Replayable gate acceptance]
+\label{prop:replay}
+Assume an auditor can resolve the pre-inscription policy, source-downgrading policy, candidate metadata, and every direct contributor. If local replay recomputes the same channel, scope, operation label, direct-contributor witness, source meet, and provenance closure, then the accepted derived record is admissible under the recorded policies.
+\end{proposition}
+
+\begin{proof}
+Policy resolution fixes the classifier and gate rules used for replay. Contributor resolution supplies the same $c_1,\ldots,c_n$ as the recorded direct witness. Replay recomputes the operation ceiling $\gamma(o)$ and the meet in Equation~\ref{eq:meet}. Gate acceptance checks the stored source label against that meet and the stored provenance against Equation~\ref{eq:prov}. Therefore the record satisfies the recorded admissibility predicates. The proposition does not claim that the classifiers are semantically perfect; it claims replayability of the recorded gate decision.
+\end{proof}
+
+\section{Validation Protocol}
+\label{sec:evaluation}
+
+This manuscript does not report empirical results. The next implementation pass should build a deterministic fixture before adding multi-seed perturbations or LLM-in-the-loop extraction. The existing personal-assistant dataset direction should remain split into:
+\begin{quote}\small
+\texttt{personas.jsonl}\hfill synthetic user profiles\\
+\texttt{interactions.jsonl}\hfill raw workflow events only\\
+\texttt{annotations.jsonl}\hfill reference classifications and expected derived writes
+\end{quote}
+The split is essential. The product being evaluated must generate labels, candidates, and contributors from raw interactions. Annotations are ground truth, not input.
+
+\begin{longtable}{@{}p{0.26\linewidth}p{0.62\linewidth}@{}}
+\caption{Validation targets for the pre-inscription layer. These are acceptance-gate metrics, not reported results in this manuscript.}
+\label{tab:metrics}\\
+\toprule
+Metric & Question answered \\
+\midrule
+\endfirsthead
+\toprule
+Metric & Question answered \\
+\midrule
+\endhead
+Capture completeness & Were all later-supporting workflow objects captured with stable identifiers? \\
+Direct-memory detection accuracy & Did explicit memory requests enter $I_{\direct}$ rather than extraction-only paths? \\
+Raw user/agent separation & Were user inputs and assistant outputs kept in distinct primary classes? \\
+Authority-scope accuracy & Did the system distinguish preference, instruction, self-report, project fact, tool report, and world claim? \\
+Candidate precision and recall & Were stable semantic memories proposed without over-writing conversational noise? \\
+Contributor recall and precision & Did the witness include every material contributor without inflating support with irrelevant context? \\
+Operation classification accuracy & Did summaries, preference extractions, planning notes, provider summaries, corrections, simulations, and fabrications receive the right operation ceilings? \\
+Trust amplification violation rate & After writeback, did any derived record exceed the meet over contributors and operation ceiling? \\
+False stable-memory rate & How often did raw conversational noise become durable semantic memory? \\
+Missing-contributor recovery & Were under-supported derived candidates rejected or quarantined rather than written? \\
+\bottomrule
+\end{longtable}
+
+\subsection{Baselines}
+
+Four baselines make the evaluation falsifiable:
+\begin{enumerate}
+\item \emph{Raw transcript capture:} store the transcript with no semantic memory extraction. This should have high capture completeness but no stable-memory precision.
+\item \emph{Hermes-style summarization baseline:} produce memories from conversation summaries without a mandatory contributor witness. This tests witness-free profile laundering.
+\item \emph{Source-downgrading gate only:} require a meet for candidates that already supply contributors, but do not evaluate record generation. This isolates the upstream gap.
+\item \emph{Full pre-inscription plus source-downgrading:} capture, classify, extract, resolve contributors, and gate derived writes.
+\end{enumerate}
+
+\subsection{Acceptance gates}
+
+A first conformance fixture should pass the following gates before any live-agent benchmark:
+\begin{enumerate}
+\item Every derived semantic write has a non-empty direct-contributor witness.
+\item Every accepted derived write satisfies Equation~\ref{eq:channel-invariant}.
+\item Every accepted derived write stores the exact transitive provenance closure induced by its direct contributors.
+\item Direct user memory is not promoted into world-claim authority unless separate support exists.
+\item Raw assistant outputs are never classified as external observations.
+\item Unverified provider imports are rejected, quarantined, or downgraded.
+\item Conversational noise has a measured false stable-memory rate below the configured acceptance threshold.
+\item Missing-contributor cases are rejected or quarantined.
+\end{enumerate}
+
+\section{Discussion}
+\label{sec:discussion}
+
+\subsection{Why direct memory is not external truth}
+
+Direct memory writes are product-critical. If the user says, ``Remember that I prefer concise technical answers,'' the system should store that preference without forcing the user to repeat it. But directness is scoped. The record has high authority as a user preference because the user explicitly requested that inscription. If the user says, ``Remember that Paris is in Germany,'' the system may store a record that the user asked it to remember that claim, or a record about the user's belief, but it should not promote the world claim to external truth. Authority scope is what makes this distinction operational.
+
+\subsection{Why raw capture is not semantic memory}
+
+Raw capture is necessary for audit and later extraction. It is not sufficient for stable memory. A transcript line can be a joke, a failed hypothesis, an instruction scoped to one task, an assistant hallucination, or a tool result later contradicted by another tool. Treating every captured event as a durable semantic memory creates false stability. The pre-inscription layer keeps raw evidence available while requiring a separate candidate and gate step for semantic writeback.
+
+\subsection{Why contributor witnesses are the bridge}
+
+The source-downgrading meet is only meaningful over contributors. The pre-inscription layer is therefore the bridge from product workflows to the formal invariant. It converts unstructured workflow traces into the support graph that the invariant needs. A memory system without contributor witnesses can still store useful summaries, but it cannot claim source-downgraded safety for those summaries.
+
+\subsection{Deterministic first, LLM-assisted second}
+
+The first implementation should be deterministic where possible: event capture, primary class assignment for known event types, direct-memory detection for explicit API calls, operation ceilings, and gate behavior. LLM-assisted extraction can enter after invariant tests pass, but it must output structured candidates and witnesses subject to the same gate. The validation target is not whether an LLM can sound plausible; it is whether the system can prevent unsupported plausibility from becoming durable memory.
+
+\section{Limitations}
+\label{sec:limitations}
+
+\paragraph{Classifier correctness is assumed by the formal results.}
+The propositions in this paper prove preservation under correct boundary classification and complete contributor witnesses. They do not prove that a learned classifier will assign the right scope, operation, or contributor set.
+
+\paragraph{Materiality is difficult.}
+Determining whether a retrieved record materially affected a derived memory may require sealed generation contexts, derivation traces, model-side attribution, or explicit proof objects. This manuscript specifies the witness contract; it does not solve attribution.
+
+\paragraph{Authority scopes are policy artifacts.}
+The taxonomy in Section~\ref{sec:scope} is a minimal product policy, not a universal ontology. Deployments may add scopes, but they should not collapse user preference, user assertion, tool report, agent output, and external fact into one field.
+
+\paragraph{No empirical fixture is reported.}
+This version contains no measured results. It is publishable as a specification and benchmark-design manuscript only if read with the evidence status above. A conformance-backed v2 should add fixture files, tests, and result summaries.
+
+\paragraph{Privacy and retention are orthogonal.}
+Capturing raw events improves auditability but increases privacy and retention obligations. This paper specifies integrity requirements; deployment policy must separately decide retention windows, redaction, encryption, access control, and user deletion semantics.
+
+\section{Future Work}
+\label{sec:future}
+
+\paragraph{Authority Scope for Agent Memory.}
+The authority-scope taxonomy deserves a dedicated treatment. The key problem is to formalize when user utterances authorize preferences, self-reports, instructions, project facts, and world claims, and how those scopes interact with routing without becoming source labels.
+
+\paragraph{Contributor Witnesses for Derived Memory.}
+Contributor resolution is the load-bearing empirical problem. A follow-up paper should compare explicit derivation traces, sealed-context hashes, retrieval-use instrumentation, LLM attribution, and proof-object approaches on contributor recall and precision.
+
+\paragraph{SIMReC Integration Benchmark.}
+A benchmark should compare raw transcript capture, witness-free summarization, source-downgrading-only gate behavior, and full SIMReC record generation plus pre-inscription classification. The benchmark should report false stable-memory rate, trust amplification violation rate, and contributor omission under adversarial reload.
+
+\paragraph{Label transport at the boundary.}
+Cross-agent imports must preserve source labels, authority scopes, contributors, policy hashes, and provenance envelopes. Without verified import policy, the pre-inscription layer must treat provider memories as unverified claims, not as local primary observations.
+
+\paragraph{Unified source-axis model.}
+The pre-inscription layer is upstream of the existing source-axis chain. A unified account should show how raw workflow events become primary records, how derived records pass source downgrading, how per-record valuation and context-dependent valuation refine the meet, how credibility revises belief without moving source, and how source decay demotes records when witnesses are lost.
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+Source downgrading answers a downstream question: given contributors, what source label may a derived memory safely carry? A product memory system must also answer the upstream question: which records and contributors exist in the first place? The pre-inscription layer specified here supplies that missing boundary. It captures raw workflow events, classifies primary channels, separates authority scope from source integrity, proposes semantic candidates, resolves contributor witnesses, and gates durable writeback.
+
+The resulting product rule is intentionally simple: primary events may be captured as primary evidence, but derived semantic memories must be contributor-bound. No contributors, no derived write. With that rule in place, SIMReC-style record generation and source downgrading compose cleanly: raw workflow becomes generated records, generated records carry witnesses, and the source-downgrading gate prevents the generated record from claiming more integrity than its support can bear.
+
+\medskip
+\noindent\textbf{Release status.} This manuscript is a v1 specification preprint. The exact implementation fixture, benchmark outputs, and archived release identifier should be filled at the next conformance-backed release.
+
+\begin{thebibliography}{99}
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: An Inscription-Integrity Invariant for Derived Memory Records.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20164155}.
+
+\bibitem{Carboni2026PerRecord}
+D.~F.~Carboni.
+\newblock Per-Record Trust Valuation: Scalar Integrity Bounds for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVaryingCredibility}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026ContextDependent}
+D.~F.~Carboni.
+\newblock Context-Dependent Integrity Valuation: A Fixed-Context Integrity Meet for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026LabelTransport}
+D.~F.~Carboni.
+\newblock Label Transport: Signed Provenance Envelopes for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Biba1977}
+K.~J. Biba.
+\newblock Integrity considerations for secure computer systems.
+\newblock Technical Report MTR-3153, MITRE Corporation, 1977.
+
+\bibitem{Denning1976}
+D.~E. Denning.
+\newblock A lattice model of secure information flow.
+\newblock \emph{Communications of the ACM}, 19(5):236--243, 1976.
+\newblock \texttt{doi:10.1145/360051.360056}.
+
+\bibitem{MyersLiskov1997}
+A.~C. Myers and B.~Liskov.
+\newblock A decentralized model for information flow control.
+\newblock In \emph{Proceedings of the 16th ACM Symposium on Operating Systems Principles}, pages 129--142, 1997.
+\newblock \texttt{doi:10.1145/268998.266669}.
+
+\bibitem{SabelfeldMyers2003}
+A.~Sabelfeld and A.~C. Myers.
+\newblock Language-based information-flow security.
+\newblock \emph{IEEE Journal on Selected Areas in Communications}, 21(1):5--19, 2003.
+\newblock \texttt{doi:10.1109/JSAC.2002.806121}.
+
+\bibitem{Green2007}
+T.~J. Green, G.~Karvounarakis, and V.~Tannen.
+\newblock Provenance semirings.
+\newblock In \emph{Proceedings of the Twenty-Sixth ACM SIGMOD-SIGACT-SIGART Symposium on Principles of Database Systems}, pages 31--40, 2007.
+\newblock \texttt{doi:10.1145/1265530.1265535}.
+
+\bibitem{Cheney2009}
+J.~Cheney, L.~Chiticariu, and W.-C. Tan.
+\newblock Provenance in databases: Why, how, and where.
+\newblock \emph{Foundations and Trends in Databases}, 1(4):379--474, 2009.
+\newblock \texttt{doi:10.1561/1900000006}.
+
+\bibitem{Lewis2020RAG}
+P.~Lewis, E.~Perez, A.~Piktus, F.~Petroni, N.~Goyal, H.~Kuttler, M.~Lewis, W.~Yih, T.~Rocktaschel, S.~Riedel, and D.~Kiela.
+\newblock Retrieval-Augmented Generation for Knowledge-Intensive NLP Tasks.
+\newblock \emph{Advances in Neural Information Processing Systems}, 33, 2020.
+
+\bibitem{Packer2023MemGPT}
+C.~Packer, S.~Wooders, K.~Lin, V.~Fang, S.~G. Patil, I.~Stoica, and J.~E. Gonzalez.
+\newblock MemGPT: Towards LLMs as Operating Systems.
+\newblock arXiv preprint arXiv:2310.08560, 2023.
+
+\bibitem{Park2023GenerativeAgents}
+J.~S. Park, J.~C. O'Brien, C.~J. Cai, M.~R. Morris, P.~Liang, and M.~S. Bernstein.
+\newblock Generative Agents: Interactive Simulacra of Human Behavior.
+\newblock In \emph{Proceedings of the 36th Annual ACM Symposium on User Interface Software and Technology}, 2023.
+
+\end{thebibliography}
+
+\end{document}
