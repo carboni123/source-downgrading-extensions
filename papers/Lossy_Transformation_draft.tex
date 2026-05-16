@@ -65,7 +65,7 @@ A Replayable Integrity Specification for Re-encoded Memory Records}
 
 \noindent\textbf{Formal guarantee.} Relative to a registered transformation-policy snapshot, canonicalization function, key registry, and the prior source-downgrading chain, the $\Transform$ operation and $\AuditReplay$ check construct and admit records satisfying six specification invariants: lossless transparency, lossy-as-derivation, witness-bounded authority, transformation-event integrity, no laundering by transformation, and provenance extension. These are rule-level well-formedness invariants, not preservation theorems over arbitrary storage systems or summarization models.
 
-\noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and an executable-fixture plan. This draft does not yet include a committed implementation, benchmark, randomized property harness, or mutation catalog. It makes no empirical claims. The central claim is:
+\noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and an executable conformance protocol. This paper makes specification claims and literature-supported motivation claims; it does not report implementation experiments or empirical benchmark results. The central claim is:
 \begin{center}
 \fbox{\parbox{0.92\linewidth}{\centering
 a transformation that preserves the full inscription witness is integrity-transparent; a transformation that changes content or drops witness is a derived inscription bounded by the surviving verified witness and the transformation ceiling.}}
@@ -73,19 +73,19 @@ a transformation that preserves the full inscription witness is integrity-transp
 \end{abstract}
 
 \medskip
-\noindent\textbf{Draft status.} This is a \texttt{\_draft} specification manuscript created from \path{references/Lossy_Transformation_future_work.md}. It is pre-implementation: no experiment, benchmark, JSON result summary, or mutation report exists yet. All claims below are specification claims or literature-supported motivation. The manuscript should not be renamed to \texttt{\_pre} or framed as a full conformance paper until a deterministic fixture, randomized checks, mutation probes, and committed result artifacts exist.
+\noindent\textbf{Evidence boundary.} The paper is a replayable integrity specification created from \path{references/Lossy_Transformation_future_work.md}. The claims below are either formal consequences of the stated rule, inherited claims cited to the source-downgrading chain, or background claims supported by external references. Implementation experiments, randomized checks, mutation probes, JSON summaries, and production benchmarks are outside this paper's evidence envelope.
 
 \medskip
-\noindent\textbf{Reproducibility artifacts planned, not yet implemented.}
+\noindent\textbf{Implementation targets.}
 \begin{itemize}
 \item \path{references/Lossy_Transformation_future_work.md}
-\item planned module: \path{src/fgm/extensions/lossy_transformation.py}
-\item planned tests: \path{tests/extensions/test_lossy_transformation.py}
-\item planned benchmarks: \path{benchmarks/lossy_transformation.py}
+\item target module: \path{src/fgm/extensions/lossy_transformation.py}
+\item target conformance tests: \path{tests/extensions/test_lossy_transformation.py}
+\item target conformance benchmarks: \path{benchmarks/lossy_transformation.py}
 \end{itemize}
 
 \medskip
-\noindent\textbf{Claim-evidence boundary.} This validation pass separates four kinds of statements. First, formal rule claims are specification claims supported by the definitions and Propositions~\ref{prop:transform-soundness}--\ref{prop:no-silent}. Second, inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts. Third, background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Fourth, implementation and empirical-result claims are deliberately absent: the lossy-transformation module, tests, benchmarks, and result summaries are planned artifacts, not evidence used by this draft.
+\noindent\textbf{Claim-evidence boundary.} The argument separates four kinds of statements. First, formal rule claims are specification claims supported by the definitions and Propositions~\ref{prop:transform-soundness}--\ref{prop:no-silent}. Second, inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts. Third, background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Fourth, implementation and empirical-result claims are deliberately excluded from the paper's evidence envelope.
 
 \medskip
 \noindent\textbf{Keywords:} recursive memory, source downgrading, lossy transformation, summarization, embeddings, provenance, audit replay.
@@ -109,7 +109,7 @@ Source decay and lossy transformation are siblings, not synonyms. Source decay a
 \item A witness-delta model with explicit required-component, replay, binding, authoritative-field, and admissibility predicates (\S\ref{sec:witness-delta}).
 \item Threat models for transformation laundering and an audit-replay algorithm that makes those attacks observable (\S\ref{sec:threats}--\S\ref{sec:audit}).
 \item Six specification invariants for the transformation rule (\S\ref{sec:properties}).
-\item A fixture plan for turning this draft into a conformance-backed preprint (\S\ref{sec:evaluation-plan}).
+\item A conformance protocol for implementation-backed validation (\S\ref{sec:evaluation-plan}).
 \end{enumerate}
 
 \section{Background and Scope}
@@ -118,7 +118,7 @@ Source decay and lossy transformation are siblings, not synonyms. Source decay a
 \subsection{Prerequisites from the chain}
 \label{sec:prereq}
 
-The draft assumes the following prior contracts:
+The specification assumes the following prior contracts:
 \begin{enumerate}[leftmargin=1.4em]
 \item \textbf{Source order.} Source classes form a finite total integrity chain. The default order is $\fab\prec\simsrc\prec\infer\prec\react\prec\tool\prec\ext$. Derivation never raises source above the meet of its contributors and operation ceiling \cite{Carboni2026SourceDowngrading}.
 \item \textbf{Scalar intervals.} Each source class has a scalar interval $\Intervals(s)=[\ell_s,u_s]\subseteq[0,1]$, and scalar valuations are clipped to the interval of the stored class \cite{Carboni2026PerRecord}.
@@ -131,7 +131,7 @@ This paper does not re-prove those contracts. It adds the transformation rule th
 \subsection{Minimal standalone substrate}
 \label{sec:substrate}
 
-For standalone readability, this draft uses the following compact substrate. A record is a tuple
+For standalone readability, this paper uses the following compact substrate. A record is a tuple
 \[
 r=(\mathrm{id},x,s,\tau,\chi,\kappa,D,\Prov,\mu),
 \]
@@ -344,7 +344,7 @@ Deduplication is a many-to-one transformation in the integrity model, correspond
 \preceq
 \meet\bigl(\Source(r_1),\Source(r_2),\beta_P(\texttt{dedup}),\gamma_P(\Delta,\texttt{dedup})\bigr),
 \]
-with scalar bounded by the minimum of the contributors and the deduplication scalar ceiling. This draft states that conservative bound but leaves full many-to-one semantics and fixtures to future work.
+with scalar bounded by the minimum of the contributors and the deduplication scalar ceiling. This paper states that conservative bound while treating full many-to-one semantics and fixtures as implementation-path work.
 
 \section{Threat Models}
 \label{sec:threats}
@@ -496,10 +496,10 @@ The same record is embedded for retrieval. If the embedding is stored only as an
 \paragraph{Metadata-dropping export.}
 A JSON export keeps content and a field named \texttt{source\_label} but drops provenance closure and policy hashes. The source string is readable but unverifiable. The result is not a verified transformation output. It is rejected or retained as source-uncertain content.
 
-\section{Executable Conformance Plan}
+\section{Conformance Protocol}
 \label{sec:evaluation-plan}
 
-This draft does not yet report an executable fixture. A preprint-ready version should add:
+An implementation-backed validation package should include:
 \begin{enumerate}[leftmargin=1.4em]
 \item \textbf{Deterministic fixture.} Case families for verified-lossless re-encoding, summarization, metadata-preserving lossy transformation, metadata-dropping export, partial witness corruption, embedding-as-index, and deduplication.
 \item \textbf{Negative controls.} Lossless claim over changed content, upward transformation, scalar inflation, silent transformation, provenance stripping, best-survivor promotion, and credibility-as-source.
@@ -508,7 +508,7 @@ This draft does not yet report an executable fixture. A preprint-ready version s
 \item \textbf{JSON artifacts and manifest.} Store deterministic, multiseed, property, mutation, and SHA-256 manifest outputs under \path{results/architecture/}.
 \end{enumerate}
 
-Until those artifacts exist, the manuscript's claims remain formal/specification claims only.
+The claims in this paper do not rely on those artifacts; they define the conformance obligations those artifacts should test.
 
 \section{Discussion}
 \label{sec:discussion}
@@ -530,7 +530,7 @@ Label transport handles a cross-agent boundary \cite{Carboni2026LabelTransport}.
 
 The analogy is motivational, not evidentiary. Source-monitoring and constructive-memory work documents that human recall can preserve content while losing source tags or reconstructing detail \cite{JohnsonHashtroudiLindsay1993,Loftus2005Misinformation,SchacterAddis2007}. Lossy transformation is the engineered analogue of gist memory, not because software must forget like a brain, but because software systems may choose to re-encode memory into summaries, compressed forms, embeddings, or merged records. The difference is the engineering opportunity: the transformation can be explicit, attested, and replayable.
 
-\section{Future Work}
+\section{Implementation Path}
 \label{sec:future}
 
 \paragraph{Implementation.} Add \path{src/fgm/extensions/lossy_transformation.py} with event, policy, transform, audit replay, fixture generation, and result-summary helpers.
@@ -546,7 +546,7 @@ The analogy is motivational, not evidentiary. Source-monitoring and constructive
 \section{Conclusion}
 \label{sec:conclusion}
 
-Lossy memory transformation turns a storage operation into an integrity operation. If a memory system compresses, summarizes, embeds, migrates, deduplicates, or exports a record without changing content or witness, the operation is transparent. If it changes content or drops witness, the output is a derived inscription. Its authority is bounded by the old record, the transformation ceiling, and the weakest verified survivor; everything else is annotation. That rule preserves the load-bearing source-downgrading invariant after inscription: derived trust cannot exceed verified support, even when the derivation is hidden inside ordinary memory maintenance.
+Lossy memory transformation turns a storage operation into an integrity operation. If a memory system compresses, summarizes, embeds, migrates, deduplicates, or exports a record without changing content or witness, the operation is transparent. If it changes content or drops witness, the output is a derived inscription. Its authority is bounded by the old record, the transformation ceiling, and the policy-computed witness ceiling; everything else is annotation. That rule preserves the load-bearing source-downgrading invariant after inscription: derived trust cannot exceed verified support, even when the derivation is hidden inside ordinary memory maintenance.
 
 \begin{thebibliography}{99}
 
