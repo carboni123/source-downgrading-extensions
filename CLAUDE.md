@@ -1,7 +1,7 @@
 # Agent Instructions
 
 This repository develops follow-up work to Carboni (2026), *Source Downgrading:
-An Inscription-Integrity Invariant for Derived Memory Records*. Treat the
+Trust-Bounded Writeback for Derived Memory Records*. Treat the
 source-downgrading rule as the load-bearing invariant:
 
 ```text

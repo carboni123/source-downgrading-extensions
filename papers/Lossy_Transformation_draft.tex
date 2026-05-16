@@ -304,10 +304,10 @@ A transformation event is a tuple
 \bigl(t,\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},w_{\mathrm{pre}},w_{\mathrm{post}},
 k,\Delta,\pi,\nu,\iota,A,a,\sigma\bigr),
 \]
-where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are policy-canonical content hashes, $w_{\mathrm{pre}}$ and $w_{\mathrm{post}}$ are policy-canonical witness hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\pi$ is the transformation-policy hash, $\nu$ is the canonicalization version, $\iota$ is the transform implementation identifier and version, $A$ is the authorizing transformation authority, $a$ is the signing-key identifier, and $\sigma$ is an attestation over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$. The signature attests to the transformation event, including the post-content and post-witness commitments; the post-record itself is admitted only when replay recomputes those commitments from the supplied $r_{\mathrm{post}}$. The authority does not attest semantic faithfulness unless $P$ registers a separate faithfulness predicate. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}. The security argument assumes signatures secure against adaptive chosen-message forgery in the standard sense \cite{GoldwasserMicaliRivest1988}.
+where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are policy-canonical content hashes, $w_{\mathrm{pre}}$ and $w_{\mathrm{post}}$ are policy-canonical witness hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\pi$ is the transformation-policy hash, $\nu$ is the canonicalization version, $\iota$ is the transform implementation identifier and version, $A$ is the authorizing transformation authority, $a$ is the signing-key identifier, and $\sigma$ is an attestation over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$. The signature attests to the transformation event, including the post-content and post-witness commitments; the post-record itself is admitted only when replay recomputes those commitments from the supplied $r_{\mathrm{post}}$. The authority does not attest semantic faithfulness unless $P$ registers a separate faithfulness predicate. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}. The security argument assumes signatures secure against adaptive chosen-message forgery in the standard sense \cite{GoldwasserMicaliRivest1988}. It likewise assumes a hash function that is collision- and second-preimage-resistant in the standard sense \cite{RogawayShrimpton2004}; the conformance protocol instantiates it with SHA-256 \cite{NISTFIPS1804}. Content- and witness-hash equality is therefore a sound test for canonical equality, and the lossless branch a sound discriminator against content-changing transformations, only under that assumption.
 \end{definition}
 
-The single-input core kind enumeration includes \texttt{lossless}, \texttt{summarization}, \texttt{lossy\_compression}, \texttt{embedding\_artifact}, \texttt{schema\_migration}, and \texttt{export}. A deployment may register more kinds, but each kind must fix a class ceiling $\beta_P(k)$ and scalar ceiling $\zeta_P(k)$ in the transformation-policy snapshot. Many-to-one deduplication is discussed below as an extension, not as part of the core soundness theorem.
+The single-input core kind enumeration includes \texttt{lossless}, \texttt{summarization}, \texttt{lossy\_compression}, \texttt{embedding\_artifact}, \texttt{schema\_migration}, and \texttt{export}. A deployment may register more kinds, but each kind must fix a class ceiling $\beta_P(k)$ and scalar ceiling $\zeta_P(k)$ in the transformation-policy snapshot. Many-to-one deduplication is discussed below as an extension, not as part of the core soundness proposition.
 
 \subsection{Transformation policy}
 
@@ -588,7 +588,7 @@ Lossy memory transformation turns a storage operation into an integrity operatio
 
 \bibitem{Carboni2026SourceDowngrading}
 D.~F.~Carboni.
-\newblock Source Downgrading: An Inscription-Integrity Invariant for Derived Memory Records.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
 \newblock Zenodo, 2026.
 \newblock \texttt{doi:10.5281/zenodo.20164155}.
 
@@ -609,7 +609,7 @@ D.~F.~Carboni.
 
 \bibitem{Carboni2026LabelTransport}
 D.~F.~Carboni.
-\newblock Label Transport: A Signed-Envelope Boundary for Source-Downgraded Recursive Memory.
+\newblock Label Transport and Cross-Agent Provenance: A Signed-Envelope Boundary for Source-Downgraded Recursive Memory.
 \newblock Manuscript, 2026.
 
 \bibitem{Carboni2026SourceDecay}
@@ -663,11 +663,23 @@ National Institute of Standards and Technology.
 \newblock Federal Information Processing Standards Publication 186-5, 2023.
 \newblock \texttt{doi:10.6028/NIST.FIPS.186-5}.
 
+\bibitem{NISTFIPS1804}
+National Institute of Standards and Technology.
+\newblock Secure Hash Standard (SHS).
+\newblock Federal Information Processing Standards Publication 180-4, 2015.
+\newblock \texttt{doi:10.6028/NIST.FIPS.180-4}.
+
 \bibitem{GoldwasserMicaliRivest1988}
 S.~Goldwasser, S.~Micali, and R.~L.~Rivest.
 \newblock A digital signature scheme secure against adaptive chosen-message attacks.
 \newblock \emph{SIAM Journal on Computing}, 17(2):281--308, 1988.
 \newblock \texttt{doi:10.1137/0217017}.
+
+\bibitem{RogawayShrimpton2004}
+P.~Rogaway and T.~Shrimpton.
+\newblock Cryptographic hash-function basics: Definitions, implications, and separations among collision resistance, second-preimage resistance, and preimage resistance.
+\newblock In \emph{Fast Software Encryption (FSE 2004)}, volume 3017 of \emph{Lecture Notes in Computer Science}, pages 371--388. Springer, 2004.
+\newblock \texttt{doi:10.1007/978-3-540-25937-4\_24}.
 
 \bibitem{JohnsonHashtroudiLindsay1993}
 M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.
