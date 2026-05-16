@@ -5,7 +5,14 @@ from dataclasses import replace
 
 import pytest
 
-from fgm.core import SOURCE_FABRICATED, SOURCE_SIMULATION
+from fgm.core import (
+    SOURCE_EXTERNAL,
+    SOURCE_FABRICATED,
+    SOURCE_INFERENCE,
+    SOURCE_RETRIEVED_MEMORY,
+    SOURCE_SIMULATION,
+    SOURCE_TOOL_OUTPUT,
+)
 from fgm.extensions.label_transport import (
     DEFAULT_KEY_REGISTRY,
     DEFAULT_TAXONOMY_ID,
@@ -14,6 +21,7 @@ from fgm.extensions.label_transport import (
     ImportPolicy,
     ImportStatus,
     TranslationPolicy,
+    add_transport_record,
     canonical_test_vectors,
     carries_recursive_import_witness,
     compare_label_transport_policies,
@@ -26,6 +34,7 @@ from fgm.extensions.label_transport import (
     verified_import,
     verify,
 )
+from fgm.extensions.per_record_valuation import ClassInterval
 
 
 PASS_METRICS = (
@@ -122,6 +131,66 @@ def test_credibility_and_context_fallbacks_are_explicit_annotations() -> None:
     assert (
         context.record.metadata["label_transport"]["context"]["status"]
         == "default_with_foreign_annotation"
+    )
+    assert (
+        context.record.metadata["label_transport"]["context"]["effective_context_id"]
+        == "audit_import"
+    )
+
+
+def test_authorized_import_context_supplies_order_before_meet() -> None:
+    record = add_transport_record(
+        "simulation planner import candidate",
+        record_id="A_PLAN_SIM",
+        source_label=SOURCE_SIMULATION,
+        tau=0.22,
+        provenance=("sim_run_A",),
+    )
+    envelope = create_envelope(
+        record,
+        issuer="agent_a",
+        signing_key=DEFAULT_KEY_REGISTRY["agent_a"],
+        chain=record.provenance,
+        context_id="simulation_planner",
+        context_policy_hash="ctx-simulation-planner-v1",
+    )
+    planner_order = (
+        SOURCE_FABRICATED,
+        SOURCE_RETRIEVED_MEMORY,
+        SOURCE_INFERENCE,
+        SOURCE_SIMULATION,
+        SOURCE_TOOL_OUTPUT,
+        SOURCE_EXTERNAL,
+    )
+    planner_intervals = {
+        SOURCE_FABRICATED: ClassInterval(0.00, 0.12),
+        SOURCE_RETRIEVED_MEMORY: ClassInterval(0.12, 0.30),
+        SOURCE_INFERENCE: ClassInterval(0.30, 0.55),
+        SOURCE_SIMULATION: ClassInterval(0.55, 0.78),
+        SOURCE_TOOL_OUTPUT: ClassInterval(0.78, 0.90),
+        SOURCE_EXTERNAL: ClassInterval(0.90, 1.00),
+    }
+    policy = ImportPolicy(
+        trusted_issuers={"agent_a": 0.78},
+        issuer_scalar_ceilings={"agent_a": 0.78},
+        issuer_source_ceilings={"agent_a": SOURCE_EXTERNAL},
+        class_translation={label: label for label in planner_order},
+        context_authorizations=(
+            ("agent_a", "simulation_planner", "ctx-simulation-planner-v1"),
+        ),
+        context_source_orders={"simulation_planner": planner_order},
+        context_class_intervals={"simulation_planner": planner_intervals},
+    )
+
+    result = verified_import(envelope, policy)
+
+    assert result.record is not None
+    assert result.audit.accepted_by_policy
+    assert result.audit.class_cap == SOURCE_INFERENCE
+    assert result.record.source_label == SOURCE_RETRIEVED_MEMORY
+    assert (
+        result.record.metadata["label_transport"]["context"]["effective_context_id"]
+        == "simulation_planner"
     )
 
 

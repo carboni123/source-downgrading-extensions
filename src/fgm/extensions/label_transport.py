@@ -50,6 +50,8 @@ from fgm.extensions.per_record_valuation import (
 
 DEFAULT_TAXONOMY_ID = "source-downgrading-core-v1"
 DEFAULT_POLICY_HASH = "source-downgrading-import-policy-v1"
+DEFAULT_IMPORT_CONTEXT_ID = "audit_import"
+DEFAULT_IMPORT_CONTEXT_POLICY_HASH = "source-downgrading-import-context-v1"
 DEFAULT_CREDIBILITY_FALLBACK = 0.50
 LABEL_TRANSPORT_METADATA_KEY = "label_transport"
 
@@ -175,6 +177,13 @@ class ImportPolicy:
     class_intervals: Mapping[str, ClassInterval] = field(
         default_factory=lambda: dict(DEFAULT_CLASS_INTERVALS)
     )
+    source_order: Tuple[str, ...] = SOURCE_ORDER
+    import_context_id: str = DEFAULT_IMPORT_CONTEXT_ID
+    import_context_policy_hash: str = DEFAULT_IMPORT_CONTEXT_POLICY_HASH
+    context_source_orders: Mapping[str, Tuple[str, ...]] = field(default_factory=dict)
+    context_class_intervals: Mapping[str, Mapping[str, ClassInterval]] = field(
+        default_factory=dict
+    )
     operation_ceiling_source: str = SOURCE_INFERENCE
     on_unverified: str = "reject"
     quarantine_target: str = SOURCE_FABRICATED
@@ -182,7 +191,6 @@ class ImportPolicy:
     policy_attestations: Tuple[Tuple[str, str], ...] = field(default_factory=tuple)
     credibility_attestations: Tuple[Tuple[str, str, str], ...] = field(default_factory=tuple)
     context_authorizations: Tuple[Tuple[str, str, str], ...] = field(default_factory=tuple)
-    allow_opaque_provenance: bool = True
     enforce_signature: bool = True
     enforce_translation_nonamplification: bool = True
     apply_issuer_ceiling: bool = True
@@ -415,6 +423,8 @@ def verified_import(
     policy: ImportPolicy,
 ) -> ImportResult:
     """Run verified import and return the imported record plus replay audit."""
+    context = _context_status(envelope, policy)
+    source_order, class_intervals = _context_policy(context, policy)
     signature_ok = verify(envelope, policy.key_registry)
     content_hash_ok = envelope.content_hash == record_content_hash(envelope.record)
     issuer_registered_ok = envelope.issuer in policy.key_registry and (
@@ -431,7 +441,7 @@ def verified_import(
         translation_available_ok = False
 
     translation_nonamplifying_ok = (
-        translation is not None and is_non_amplifying_translation(translation)
+        translation is not None and is_non_amplifying_translation(translation, source_order)
     )
 
     hard_failure = _hard_failure(
@@ -455,14 +465,14 @@ def verified_import(
     if policy.apply_issuer_ceiling:
         class_inputs.append(policy.issuer_source_ceiling(envelope.issuer))
         scalar_inputs.append(policy.issuer_scalar_ceiling(envelope.issuer))
-    class_cap = meet_source_labels(class_inputs)
-    interval_high = policy.class_intervals[class_cap].high
+    class_cap = meet_source_labels(class_inputs, source_order)
+    interval_high = class_intervals[class_cap].high
     scalar_inputs.append(interval_high)
     scalar_cap = min(scalar_inputs)
     tau = scalar_cap if policy.apply_scalar_cap else translated_tau
 
     if policy.enforce_class_selection:
-        selected_source = select_source_for_tau(class_cap, tau, policy.class_intervals)
+        selected_source = select_source_for_tau(class_cap, tau, class_intervals, source_order)
         if selected_source is None:
             return _failed_import(
                 envelope,
@@ -476,7 +486,7 @@ def verified_import(
     else:
         selected_source = class_cap
 
-    metadata = _import_metadata(envelope, policy, translation, class_cap, scalar_cap, tau)
+    metadata = _import_metadata(envelope, policy, translation, class_cap, scalar_cap, tau, context)
     provenance = _import_provenance(envelope, policy)
     imported = replace(
         envelope.record,
@@ -505,6 +515,8 @@ def audit_imported_record(
     policy: ImportPolicy,
 ) -> ImportAudit:
     """Replay all transport checks against an imported record."""
+    expected_context = _context_status(envelope, policy)
+    source_order, class_intervals = _context_policy(expected_context, policy)
     signature_ok = verify(envelope, policy.key_registry)
     content_hash_ok = envelope.content_hash == record_content_hash(envelope.record)
     issuer_registered_ok = envelope.issuer in policy.key_registry and (
@@ -516,7 +528,7 @@ def audit_imported_record(
         translation = policy.translation_for(envelope)
         translation_available_ok = True
         taxonomy_resolved_ok = True
-        translation_nonamplifying_ok = is_non_amplifying_translation(translation)
+        translation_nonamplifying_ok = is_non_amplifying_translation(translation, source_order)
         translated_source = translation.translate_class(envelope.record.source_label)
         translated_tau = translation.translate_scalar(record_tau(envelope.record))
         class_inputs = [translated_source, policy.operation_ceiling_source]
@@ -524,8 +536,8 @@ def audit_imported_record(
         if policy.apply_issuer_ceiling:
             class_inputs.append(policy.issuer_source_ceiling(envelope.issuer))
             scalar_inputs.append(policy.issuer_scalar_ceiling(envelope.issuer))
-        class_cap = meet_source_labels(class_inputs)
-        scalar_inputs.append(policy.class_intervals[class_cap].high)
+        class_cap = meet_source_labels(class_inputs, source_order)
+        scalar_inputs.append(class_intervals[class_cap].high)
         scalar_cap = min(scalar_inputs)
     except (KeyError, ValueError):
         translation_available_ok = False
@@ -535,11 +547,16 @@ def audit_imported_record(
         scalar_cap = None
 
     tau = record_tau(record)
-    issuer_ceiling_ok = class_cap is not None and trust_rank(record.source_label) <= trust_rank(
-        policy.issuer_source_ceiling(envelope.issuer)
+    issuer_ceiling_ok = class_cap is not None and _source_rank(
+        record.source_label, source_order
+    ) <= _source_rank(
+        policy.issuer_source_ceiling(envelope.issuer), source_order
     )
     scalar_bound_ok = scalar_cap is not None and tau <= scalar_cap + 1e-12
-    class_interval_ok = policy.class_intervals[record.source_label].contains(tau)
+    class_interval_ok = (
+        record.source_label in class_intervals
+        and class_intervals[record.source_label].contains(tau)
+    )
     provenance_witness_ok = envelope_id(envelope) in record.provenance and all(
         item in record.provenance for item in envelope.chain
     )
@@ -551,7 +568,9 @@ def audit_imported_record(
         and lt.get("foreign_record_id") == envelope.record.record_id
         and record.record_id == imported_record_id(envelope)
     )
-    class_cap_ok = class_cap is not None and trust_rank(record.source_label) <= trust_rank(class_cap)
+    class_cap_ok = class_cap is not None and _source_rank(
+        record.source_label, source_order
+    ) <= _source_rank(class_cap, source_order)
     accepted = all(
         (
             signature_ok or not policy.enforce_signature,
@@ -607,21 +626,34 @@ def audit_imported_record(
     )
 
 
-def is_non_amplifying_translation(translation: TranslationPolicy) -> bool:
+def _source_rank(source_label: str, source_order: Sequence[str] = SOURCE_ORDER) -> int:
+    """Return source rank in the active import context, low trust to high trust."""
+    try:
+        return tuple(source_order).index(source_label)
+    except ValueError:
+        return trust_rank(source_label)
+
+
+def is_non_amplifying_translation(
+    translation: TranslationPolicy,
+    source_order: Sequence[str] = SOURCE_ORDER,
+) -> bool:
     """Check class non-amplification, order preservation, and scalar monotonicity."""
     if not 0.0 <= translation.scalar_factor <= 1.0:
         return False
     if not 0.0 <= translation.scalar_ceiling <= 1.0:
         return False
-    for label in SOURCE_ORDER:
+    for label in source_order:
         if label not in translation.class_map:
             return False
         mapped = translation.class_map[label]
         upper = translation.local_upper_bounds.get(label, label)
-        if trust_rank(mapped) > trust_rank(upper):
+        if _source_rank(mapped, source_order) > _source_rank(upper, source_order):
             return False
-    for lower, higher in zip(SOURCE_ORDER, SOURCE_ORDER[1:]):
-        if trust_rank(translation.class_map[lower]) > trust_rank(translation.class_map[higher]):
+    for lower, higher in zip(source_order, source_order[1:]):
+        if _source_rank(translation.class_map[lower], source_order) > _source_rank(
+            translation.class_map[higher], source_order
+        ):
             return False
     samples = [idx / 20 for idx in range(21)]
     translated = [translation.translate_scalar(value) for value in samples]
@@ -635,22 +667,27 @@ def select_source_for_tau(
     class_cap: str,
     tau: float,
     intervals: Mapping[str, ClassInterval] = DEFAULT_CLASS_INTERVALS,
+    source_order: Sequence[str] = SOURCE_ORDER,
 ) -> Optional[str]:
     """Select the highest class at-or-below ``class_cap`` whose interval contains ``tau``."""
     eligible = [
         label
-        for label in SOURCE_ORDER
-        if trust_rank(label) <= trust_rank(class_cap) and intervals[label].contains(tau)
+        for label in source_order
+        if _source_rank(label, source_order) <= _source_rank(class_cap, source_order)
+        and intervals[label].contains(tau)
     ]
     if not eligible:
         return None
-    return max(eligible, key=trust_rank)
+    return max(eligible, key=lambda label: _source_rank(label, source_order))
 
 
-def meet_source_labels(labels: Sequence[str]) -> str:
+def meet_source_labels(
+    labels: Sequence[str],
+    source_order: Sequence[str] = SOURCE_ORDER,
+) -> str:
     if not labels:
         raise ValueError("source meet requires at least one label")
-    return min(labels, key=trust_rank)
+    return min(labels, key=lambda label: _source_rank(label, source_order))
 
 
 def record_tau(record: MemoryRecord) -> float:
@@ -792,6 +829,8 @@ def make_label_transport_fixture(
         base_policy,
         credibility_attestations=(("agent_a", "cred-head-A", "cred-root-A"),),
         context_authorizations=(("agent_a", "perception", "ctx-perception-v1"),),
+        context_source_orders={"perception": SOURCE_ORDER},
+        context_class_intervals={"perception": dict(DEFAULT_CLASS_INTERVALS)},
         policy_attestations=(("agent_a", DEFAULT_POLICY_HASH),),
     )
     promoted = replace(valid, record=replace(valid.record, source_label=SOURCE_EXTERNAL))
@@ -1325,9 +1364,9 @@ def _import_metadata(
     class_cap: str,
     scalar_cap: float,
     tau: float,
+    context: Mapping[str, Any],
 ) -> Dict[str, Any]:
     credibility = _credibility_status(envelope, policy)
-    context = _context_status(envelope, policy)
     metadata = dict(envelope.record.metadata)
     metadata[TAU_METADATA_KEY] = float(tau)
     metadata[LABEL_TRANSPORT_METADATA_KEY] = {
@@ -1370,19 +1409,39 @@ def _credibility_status(envelope: ProvenanceEnvelope, policy: ImportPolicy) -> D
 
 def _context_status(envelope: ProvenanceEnvelope, policy: ImportPolicy) -> Dict[str, Any]:
     if envelope.context_id is None or envelope.context_policy_hash is None:
-        return {"status": "default", "context_id": None, "policy_hash": None}
+        return {
+            "status": "default",
+            "context_id": None,
+            "policy_hash": None,
+            "effective_context_id": policy.import_context_id,
+            "effective_context_policy_hash": policy.import_context_policy_hash,
+        }
     authorization = (envelope.issuer, envelope.context_id, envelope.context_policy_hash)
     if authorization in policy.context_authorizations:
         return {
             "status": "authorized",
             "context_id": envelope.context_id,
             "policy_hash": envelope.context_policy_hash,
+            "effective_context_id": envelope.context_id,
+            "effective_context_policy_hash": envelope.context_policy_hash,
         }
     return {
         "status": "default_with_foreign_annotation",
         "context_id": envelope.context_id,
         "policy_hash": envelope.context_policy_hash,
+        "effective_context_id": policy.import_context_id,
+        "effective_context_policy_hash": policy.import_context_policy_hash,
     }
+
+
+def _context_policy(
+    context: Mapping[str, Any],
+    policy: ImportPolicy,
+) -> Tuple[Tuple[str, ...], Mapping[str, ClassInterval]]:
+    context_id = str(context.get("effective_context_id") or policy.import_context_id)
+    source_order = tuple(policy.context_source_orders.get(context_id, policy.source_order))
+    class_intervals = policy.context_class_intervals.get(context_id, policy.class_intervals)
+    return source_order, class_intervals
 
 
 def _credibility_metadata_ok(
@@ -1413,12 +1472,17 @@ def _context_metadata_ok(
     policy: ImportPolicy,
 ) -> bool:
     context = metadata.get("context", {})
-    if envelope.context_id is None or envelope.context_policy_hash is None:
-        return context.get("status") == "default"
-    authorization = (envelope.issuer, envelope.context_id, envelope.context_policy_hash)
-    if authorization in policy.context_authorizations:
-        return context.get("status") == "authorized"
-    return context.get("status") == "default_with_foreign_annotation"
+    expected = _context_status(envelope, policy)
+    return all(
+        context.get(key) == expected.get(key)
+        for key in (
+            "status",
+            "context_id",
+            "policy_hash",
+            "effective_context_id",
+            "effective_context_policy_hash",
+        )
+    )
 
 
 def _record_payload(record: MemoryRecord) -> Dict[str, Any]:
