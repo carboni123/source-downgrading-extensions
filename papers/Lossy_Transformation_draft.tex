@@ -80,7 +80,7 @@ a transformation that preserves the full inscription witness is integrity-transp
 \end{abstract}
 
 \medskip
-\noindent\textbf{Evidence boundary.} The paper is a replayable integrity specification created from \path{references/Lossy_Transformation_future_work.md}, and its argument separates four kinds of statements. Formal rule claims are specification claims supported by the definitions and Propositions~\ref{prop:transform-soundness}--\ref{prop:no-silent}. Inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts; they are carried as explicit assumptions (\S\ref{sec:prereq}) and are not re-proved here. Background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Implementation and empirical-result claims --- implementation experiments, randomized checks, mutation probes, JSON summaries, and production benchmarks --- are deliberately outside this paper's evidence envelope; the implementation targets are listed in \S\ref{sec:future}.
+\noindent\textbf{Evidence boundary.} The paper is a replayable integrity specification created from \path{references/Lossy_Transformation_future_work.md}, and its argument separates four kinds of statements. Formal rule claims are specification claims supported by the definitions and Propositions~\ref{prop:transform-soundness}--\ref{prop:no-silent}. Inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts; they are carried as explicit assumptions (\S\ref{sec:prereq}) and are not re-proved here. Background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Implementation-level claims are confined to an initial conformance run of the reference implementation (\S\ref{sec:evaluation-plan}); a checksum-pinned result manifest, production benchmarks, and summarization-faithfulness studies remain outside this paper's evidence envelope. The implementation targets are listed in \S\ref{sec:future}.
 
 \medskip
 \noindent\textbf{Keywords:} recursive memory, source downgrading, lossy transformation, summarization, embeddings, provenance, audit replay.
@@ -599,6 +599,26 @@ An implementation-backed validation package should include:
 
 The claims in this paper do not rely on those artifacts; they define the conformance obligations those artifacts should test.
 
+\paragraph{Initial conformance run.}
+A reference implementation of the single-input rule now exists at
+\path{src/fgm/extensions/lossy_transformation.py}, with conformance tests at
+\path{tests/extensions/test_lossy_transformation.py}. It realizes the
+$\Transform$ admission operation, the $\AuditReplay$ check, the witness-delta
+model, and the policy registry over the substrate of \S\ref{sec:substrate},
+using HMAC-SHA256 authenticators as a stand-in for deployment signatures.
+Exercised against it, the deterministic fixture of fourteen cases --- six
+accepted families and eight negative controls --- reproduces every predicted
+verdict, with each negative control quarantined or rejected under the failure
+mode named in \S\ref{sec:threats}; a guard-removal catalog confirms that every
+admission guard is load-bearing; and a randomized harness admits each valid
+transformation and rejects each tamper-mutated one. These are rule-level
+conformance checks of the specification, not a production benchmark or a
+summarization-faithfulness study, and the checksum-pinned result manifest
+itemized above is left to the implementation pass. The run also confirmed that
+no laundering (Specification Invariant~\ref{inv:nolaunder}) is a corollary of
+the lossy-derivation bound and the scalar re-clip rather than an independent
+guard, consistent with the well-formedness framing of \S\ref{sec:properties}.
+
 \section{Related Work}
 \label{sec:related}
 
@@ -641,7 +661,7 @@ The analogy is motivational, not evidentiary. Source-monitoring and constructive
 \item target conformance benchmarks: \path{benchmarks/lossy_transformation.py}
 \end{itemize}
 
-\paragraph{Implementation.} Build \path{src/fgm/extensions/lossy_transformation.py} with event, policy, transform, audit replay, fixture generation, and result-summary helpers.
+\paragraph{Implementation.} The reference module \path{src/fgm/extensions/lossy_transformation.py} already provides the event, policy, $\Transform$, $\AuditReplay$, and fixture-generation primitives (\S\ref{sec:evaluation-plan}); the remaining work is the checksum-pinned result manifest and the benchmark scripts that emit it.
 
 \paragraph{Credibility semantics.} Specify when transformed content inherits, re-bounds, or annotates the prior credibility state.
 

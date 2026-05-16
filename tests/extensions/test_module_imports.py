@@ -11,6 +11,7 @@ EXTENSION_MODULES = [
     "fgm.extensions.context_dependent_valuation",
     "fgm.extensions.label_transport",
     "fgm.extensions.source_decay",
+    "fgm.extensions.lossy_transformation",
 ]
 
 
