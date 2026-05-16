@@ -30,8 +30,10 @@ from __future__ import annotations
 import hashlib
 import hmac
 import json
+import random
+import statistics
 from dataclasses import dataclass, field, replace
-from typing import Any, Dict, Mapping, Optional, Sequence, Tuple
+from typing import Any, Dict, Iterable, Mapping, Optional, Sequence, Tuple
 
 from fgm.core import (
     MemoryRecord,
@@ -460,25 +462,43 @@ def evaluate_source_decay(cases: Sequence[SourceDecayCase]) -> Dict[str, Any]:
     false_accept = 0
     false_reject = 0
     accepted_violations = 0
+    accepted_total = 0
+    rejected_total = 0
+    accepted_violation_counts = {
+        "downward_only": 0,
+        "no_laundering": 0,
+        "credibility_persistence": 0,
+        "provenance_extension": 0,
+        "event_integrity": 0,
+        "witness_justification": 0,
+        "scalar_reclip": 0,
+    }
     for case in cases:
         result = decay(case.record, case.event, case.policy)
         audit = result.audit
+        if audit.accepted:
+            accepted_total += 1
+        else:
+            rejected_total += 1
         if audit.accepted and not case.expected_accept:
             false_accept += 1
         if not audit.accepted and case.expected_accept:
             false_reject += 1
-        if audit.accepted and not all(
-            (
-                audit.downward_only_ok,
-                audit.no_laundering_ok,
-                audit.credibility_persistence_ok,
-                audit.provenance_extension_ok,
-                audit.event_integrity_ok,
-                audit.witness_justification_ok,
-                audit.scalar_reclip_ok,
-            )
-        ):
-            accepted_violations += 1
+        if audit.accepted:
+            checks = {
+                "downward_only": audit.downward_only_ok,
+                "no_laundering": audit.no_laundering_ok,
+                "credibility_persistence": audit.credibility_persistence_ok,
+                "provenance_extension": audit.provenance_extension_ok,
+                "event_integrity": audit.event_integrity_ok,
+                "witness_justification": audit.witness_justification_ok,
+                "scalar_reclip": audit.scalar_reclip_ok,
+            }
+            if not all(checks.values()):
+                accepted_violations += 1
+            for name, ok in checks.items():
+                if not ok:
+                    accepted_violation_counts[name] += 1
         observations.append(
             {
                 "case_id": case.case_id,
@@ -492,13 +512,183 @@ def evaluate_source_decay(cases: Sequence[SourceDecayCase]) -> Dict[str, Any]:
         )
     return {
         "cases": len(cases),
-        "accepted_total": sum(1 for o in observations if o["accepted"]),
-        "rejected_total": sum(1 for o in observations if not o["accepted"]),
+        "accepted_total": accepted_total,
+        "rejected_total": rejected_total,
         "false_acceptance": false_accept,
+        "false_acceptance_rate": _rate(false_accept, sum(not case.expected_accept for case in cases)),
         "false_rejection": false_reject,
+        "false_rejection_rate": _rate(false_reject, sum(case.expected_accept for case in cases)),
         "accepted_record_violations": accepted_violations,
+        "accepted_record_violation_rate": _rate(accepted_violations, accepted_total),
+        "accepted_violation_counts": accepted_violation_counts,
+        "accepted_violation_rates": {
+            name: _rate(count, accepted_total)
+            for name, count in accepted_violation_counts.items()
+        },
         "pass": false_accept == 0 and false_reject == 0 and accepted_violations == 0,
         "observations": observations,
+    }
+
+
+def run_source_decay_properties(trials: int = 500, seed: int = 0) -> Dict[str, Any]:
+    """Run randomized valid-decay and tamper checks."""
+    rng = random.Random(seed)
+    valid_accepts = 0
+    tampered_rejections = 0
+    accepted_record_audit_violations = 0
+    for trial in range(trials):
+        case = _random_valid_case(rng, trial)
+        result = decay(case.record, case.event, case.policy)
+        if result.audit.accepted:
+            valid_accepts += 1
+            if not all(
+                (
+                    result.audit.downward_only_ok,
+                    result.audit.no_laundering_ok,
+                    result.audit.credibility_persistence_ok,
+                    result.audit.provenance_extension_ok,
+                    result.audit.event_integrity_ok,
+                    result.audit.witness_justification_ok,
+                    result.audit.scalar_reclip_ok,
+                )
+            ):
+                accepted_record_audit_violations += 1
+
+        tampered = replace(case.event, attestation="00" * 32)
+        tampered_result = decay(case.record, tampered, case.policy)
+        if not tampered_result.audit.accepted and tampered_result.audit.reason == "event_integrity":
+            tampered_rejections += 1
+
+    return {
+        "seed": seed,
+        "trials": trials,
+        "accepted_valid_decays": valid_accepts,
+        "tampered_rejections": tampered_rejections,
+        "accepted_record_audit_violations": accepted_record_audit_violations,
+        "pass": (
+            valid_accepts == trials
+            and tampered_rejections == trials
+            and accepted_record_audit_violations == 0
+        ),
+    }
+
+
+def run_source_decay_multiseed(
+    seeds: Iterable[int] = range(20),
+    jitter: float = 0.01,
+) -> Dict[str, Any]:
+    """Perturb deterministic fixture scalars across seeds and summarize rates."""
+    seed_tuple = tuple(seeds)
+    summaries = [
+        evaluate_source_decay(_jitter_fixture(seed=seed, jitter=jitter))
+        for seed in seed_tuple
+    ]
+    metrics = {
+        "false_acceptance_rate": [summary["false_acceptance_rate"] for summary in summaries],
+        "false_rejection_rate": [summary["false_rejection_rate"] for summary in summaries],
+        "accepted_record_violation_rate": [
+            summary["accepted_record_violation_rate"] for summary in summaries
+        ],
+        "downward_violation_rate": [
+            summary["accepted_violation_rates"]["downward_only"] for summary in summaries
+        ],
+        "credibility_violation_rate": [
+            summary["accepted_violation_rates"]["credibility_persistence"]
+            for summary in summaries
+        ],
+        "provenance_violation_rate": [
+            summary["accepted_violation_rates"]["provenance_extension"]
+            for summary in summaries
+        ],
+        "event_integrity_violation_rate": [
+            summary["accepted_violation_rates"]["event_integrity"] for summary in summaries
+        ],
+        "witness_violation_rate": [
+            summary["accepted_violation_rates"]["witness_justification"]
+            for summary in summaries
+        ],
+        "scalar_reclip_violation_rate": [
+            summary["accepted_violation_rates"]["scalar_reclip"] for summary in summaries
+        ],
+    }
+    return {
+        "seeds": list(seed_tuple),
+        "jitter": jitter,
+        "mean": {name: statistics.fmean(values) for name, values in metrics.items()},
+        "std": {name: _pstdev(values) for name, values in metrics.items()},
+        "min": {name: min(values) for name, values in metrics.items()},
+        "max": {name: max(values) for name, values in metrics.items()},
+    }
+
+
+def run_source_decay_mutation_catalog() -> Dict[str, Any]:
+    """Seeded guard-removal and post-record tamper probes for strict replay."""
+    strict_policy = proposed_decay_policy()
+    cases = {case.case_id: case for case in make_source_decay_fixture()}
+    probes = [
+        _policy_mutant_probe(
+            mutant_id="downward_only_removed",
+            case=_upward_mutation_case(strict_policy),
+            mutant_policy=replace(strict_policy, enforce_downward_only=False),
+            strict_policy=strict_policy,
+            expected_failed_field="downward_only",
+        ),
+        _policy_mutant_probe(
+            mutant_id="horizontal_laundering_removed",
+            case=cases["horizontal_relabel"],
+            mutant_policy=replace(strict_policy, enforce_downward_only=False),
+            strict_policy=strict_policy,
+            expected_failed_field="downward_only",
+        ),
+        _policy_mutant_probe(
+            mutant_id="event_integrity_removed",
+            case=cases["silent_decay"],
+            mutant_policy=replace(strict_policy, enforce_event_integrity=False),
+            strict_policy=strict_policy,
+            expected_failed_field="event_integrity",
+        ),
+        _policy_mutant_probe(
+            mutant_id="witness_justification_removed",
+            case=cases["witness_inconsistent"],
+            mutant_policy=replace(strict_policy, enforce_witness_justification=False),
+            strict_policy=strict_policy,
+            expected_failed_field="witness_justification",
+        ),
+        _post_record_tamper_probe(
+            mutant_id="credibility_persistence_removed",
+            case=cases["invocation_trace_decay"],
+            strict_policy=strict_policy,
+            expected_failed_field="credibility_persistence",
+            mutation="credibility",
+        ),
+        _post_record_tamper_probe(
+            mutant_id="provenance_extension_removed",
+            case=cases["synthetic_reconstruction_decay"],
+            strict_policy=strict_policy,
+            expected_failed_field="provenance_extension",
+            mutation="provenance",
+        ),
+        _post_record_tamper_probe(
+            mutant_id="decay_log_head_removed",
+            case=cases["attestation_expiry_decay"],
+            strict_policy=strict_policy,
+            expected_failed_field="event_integrity",
+            mutation="decay_log_head",
+        ),
+        _post_record_tamper_probe(
+            mutant_id="scalar_reclip_removed",
+            case=cases["attestation_expiry_decay"],
+            strict_policy=strict_policy,
+            expected_failed_field="scalar_reclip",
+            mutation="scalar",
+        ),
+    ]
+    detected = sum(1 for probe in probes if probe["detected"])
+    return {
+        "mutants": probes,
+        "mutants_total": len(probes),
+        "mutants_detected": detected,
+        "detection_rate": _rate(detected, len(probes)),
     }
 
 
@@ -521,6 +711,171 @@ def _make_record(
         provenance=tuple(provenance),
         metadata={TAU_METADATA_KEY: tau, CREDIBILITY_METADATA_KEY: credibility},
     )
+
+
+def _random_valid_case(rng: random.Random, index: int) -> SourceDecayCase:
+    policy = proposed_decay_policy()
+    witness_state = rng.choice(tuple(DEFAULT_WITNESS_CEILING))
+    ceiling = DEFAULT_WITNESS_CEILING[witness_state]
+    possible_posts = [
+        label for label in SOURCE_ORDER if trust_rank(label) <= trust_rank(ceiling)
+    ]
+    source_post = rng.choice(possible_posts)
+    possible_pres = [
+        label for label in SOURCE_ORDER if trust_rank(label) > trust_rank(source_post)
+    ]
+    source_pre = rng.choice(possible_pres)
+    interval = DEFAULT_CLASS_INTERVALS[source_pre]
+    tau = rng.uniform(interval.low, interval.high)
+    credibility = rng.uniform(0.0, 1.0)
+    record = _make_record(
+        f"prop_decay_{index}",
+        source_label=source_pre,
+        tau=tau,
+        credibility=credibility,
+        provenance=(f"seed_{index}",),
+    )
+    event = _attested_event(
+        pre_record_id=record.record_id,
+        source_pre=source_pre,
+        source_post=source_post,
+        reason=rng.choice(DECAY_REASONS),
+        witness_state=witness_state,
+        timestamp=float(index),
+        prior_log_head=stable_hash({"seed": index}),
+    )
+    return SourceDecayCase(
+        f"property_valid_{index}",
+        "property_valid",
+        record,
+        event,
+        policy,
+        True,
+    )
+
+
+def _jitter_fixture(seed: int, jitter: float) -> Tuple[SourceDecayCase, ...]:
+    rng = random.Random(seed)
+    jittered = []
+    for case in make_source_decay_fixture():
+        interval = DEFAULT_CLASS_INTERVALS[case.record.source_label]
+        tau = min(
+            interval.high,
+            max(interval.low, record_tau(case.record) + rng.uniform(-jitter, jitter)),
+        )
+        metadata = dict(case.record.metadata)
+        metadata[TAU_METADATA_KEY] = tau
+        record = replace(case.record, source_confidence=tau, metadata=metadata)
+        jittered.append(replace(case, record=record))
+    return tuple(jittered)
+
+
+def _upward_mutation_case(policy: DecayPolicy) -> SourceDecayCase:
+    record = _make_record(
+        "infer_up_mutant",
+        source_label=SOURCE_INFERENCE,
+        tau=0.68,
+        credibility=0.6,
+    )
+    event = _attested_event(
+        pre_record_id=record.record_id,
+        source_pre=SOURCE_INFERENCE,
+        source_post=SOURCE_RETRIEVED_MEMORY,
+        reason="attestation_expiry",
+        witness_state=WITNESS_RECALL,
+    )
+    return SourceDecayCase(
+        "upward_mutant",
+        "mutation",
+        record,
+        event,
+        policy,
+        False,
+    )
+
+
+def _policy_mutant_probe(
+    *,
+    mutant_id: str,
+    case: SourceDecayCase,
+    mutant_policy: DecayPolicy,
+    strict_policy: DecayPolicy,
+    expected_failed_field: str,
+) -> Dict[str, Any]:
+    result = decay(case.record, case.event, mutant_policy)
+    strict_reason = "not_committed"
+    detected = False
+    if result.record is not None:
+        strict = audit_decayed_record(result.record, case.record, case.event, strict_policy)
+        strict_reason = strict.reason
+        detected = result.audit.accepted and not strict.accepted
+    return {
+        "mutant_id": mutant_id,
+        "case_id": case.case_id,
+        "expected_failed_field": expected_failed_field,
+        "mutant_accepted": result.audit.accepted,
+        "strict_reason": strict_reason,
+        "detected": detected,
+    }
+
+
+def _post_record_tamper_probe(
+    *,
+    mutant_id: str,
+    case: SourceDecayCase,
+    strict_policy: DecayPolicy,
+    expected_failed_field: str,
+    mutation: str,
+) -> Dict[str, Any]:
+    result = decay(case.record, case.event, strict_policy)
+    strict_reason = "not_committed"
+    detected = False
+    if result.record is not None:
+        tampered = _tamper_post_record(result.record, mutation)
+        strict = audit_decayed_record(tampered, case.record, case.event, strict_policy)
+        strict_reason = strict.reason
+        detected = result.audit.accepted and not strict.accepted
+    return {
+        "mutant_id": mutant_id,
+        "case_id": case.case_id,
+        "expected_failed_field": expected_failed_field,
+        "mutant_accepted": result.audit.accepted,
+        "strict_reason": strict_reason,
+        "detected": detected,
+    }
+
+
+def _tamper_post_record(record: MemoryRecord, mutation: str) -> MemoryRecord:
+    metadata = dict(record.metadata)
+    decay_metadata = dict(metadata.get(DECAY_METADATA_KEY, {}))
+    if mutation == "credibility":
+        metadata[CREDIBILITY_METADATA_KEY] = min(
+            1.0,
+            float(metadata.get(CREDIBILITY_METADATA_KEY, 0.0)) + 0.2,
+        )
+        return replace(record, metadata=metadata)
+    if mutation == "provenance":
+        return replace(record, provenance=tuple())
+    if mutation == "decay_log_head":
+        decay_metadata["decay_log_head"] = "tampered"
+        metadata[DECAY_METADATA_KEY] = decay_metadata
+        return replace(record, metadata=metadata)
+    if mutation == "scalar":
+        metadata[TAU_METADATA_KEY] = 0.95
+        return replace(record, source_confidence=0.95, metadata=metadata)
+    raise ValueError(f"unknown mutation: {mutation}")
+
+
+def _rate(numerator: int | float, denominator: int | float) -> float:
+    if denominator == 0:
+        return 0.0
+    return float(numerator) / float(denominator)
+
+
+def _pstdev(values: Sequence[float]) -> float:
+    if len(values) < 2:
+        return 0.0
+    return statistics.pstdev(values)
 
 
 def _attested_event(
@@ -802,6 +1157,9 @@ __all__ = [
     "proposed_decay_policy",
     "record_credibility",
     "record_tau",
+    "run_source_decay_multiseed",
+    "run_source_decay_mutation_catalog",
+    "run_source_decay_properties",
     "stable_hash",
     "verify_decay_attestation",
 ]

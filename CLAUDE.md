@@ -105,18 +105,18 @@ re-derive their contracts.
    - Manuscript: `papers/Label_Transport_draft.tex` (`_draft` suffix indicates
      a final polishing pass is still expected before reclassification to `_pre`).
 
-**Parallel branch (promoted to a draft):** Source Decay handles the
+**Parallel branch (promoted to a preprint draft):** Source Decay handles the
 witness-loss / credibility-preservation case discussed during the Per-Record
 Trust Valuation review. It is the witness-loss counterpart of source
 downgrading: a downward-only demotion when a record's inscription witness is
 lost. Promoted from the research note (`references/Source_Decay_future_work.md`)
-to a draft on explicit request.
+to a preprint draft on explicit request.
    - Code module: `src/fgm/extensions/source_decay.py`.
    - Required claim: source class is monotone under derivation and under
-     witness loss alike; decay demotes to the lowest still-witnessable class,
+     witness loss alike; decay demotes to a class no higher than the surviving witness supports,
      never upward, never silently, with credibility carried intact.
-   - Manuscript: `papers/Source_Decay_draft.tex` (`_draft` suffix; deterministic
-     fixture done, multi-seed and mutation harness pending before `_pre`).
+   - Manuscript: `papers/Source_Decay_pre.tex` (`_pre` suffix; deterministic,
+     randomized, multi-seed, and mutation conformance artifacts committed).
 
 When drafting a paper, begin from the relevant subsection in
 `references/Source_Downgrading.tex`, cross-check `docs/ROADMAP.md` and the

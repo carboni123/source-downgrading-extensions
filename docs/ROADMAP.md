@@ -116,13 +116,13 @@ second meet at *witness-loss* time. Both are downward-only.
 * Provenance extension, decay-event integrity (anchored append-only decay
   log), and witness-loss justification.
 
-Origin: `references/Source_Decay_future_work.md`. Promoted to a draft on
+Origin: `references/Source_Decay_future_work.md`. Promoted to a preprint draft on
 explicit request; it is the witness-loss counterpart of source
 downgrading rather than a fifth chain layer.
 
 **Module:** `fgm.extensions.source_decay`
 **Test scaffold:** `tests/extensions/test_source_decay.py`
-**Draft:** `papers/Source_Decay_draft.tex`
+**Preprint draft:** `papers/Source_Decay_pre.tex`
 
 ## Acceptance gates (shared)
 

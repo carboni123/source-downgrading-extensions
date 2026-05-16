@@ -1,0 +1,8 @@
+{
+  "accepted_record_audit_violations": 0,
+  "accepted_valid_decays": 500,
+  "pass": true,
+  "seed": 0,
+  "tampered_rejections": 500,
+  "trials": 500
+}

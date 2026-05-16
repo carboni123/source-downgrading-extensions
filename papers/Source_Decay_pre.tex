@@ -56,21 +56,32 @@ Witness-Loss Demotion for Source-Downgraded Recursive Memory}
 
 \noindent\textbf{Formal guarantee.} Relative to a registered decay-policy registry, a correct attestation contract, and an anchored decay log, the $\Decay$ operation constructs records satisfying six specification invariants: downward-only source movement, no laundering by decay, credibility persistence, provenance extension, decay-event integrity, and witness-loss justification, with the scalar valuation re-clipped to the post-decay class interval. These are well-formedness invariants of the decay rule under the stated contracts, not preservation theorems over arbitrary executions.
 
-\noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and an executable deterministic conformance fixture. The implementation under \path{src/fgm/extensions/source_decay.py} realizes the decay event, the decay operation, audit replay, and a ten-case fixture; the fixture uses dependency-free HMAC-SHA256 authenticators as a test double for the attestation contract. The central claim is:
+\noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and executable conformance evidence. The implementation under \path{src/fgm/extensions/source_decay.py} realizes the decay event, the decay operation, audit replay, a ten-case deterministic fixture, randomized tamper checks, seeded mutation probes, and multi-seed scalar perturbations. The fixture uses dependency-free HMAC-SHA256 authenticators \cite{RFC2104,FIPS1804} as a test double for the attestation contract; deployment public-key signatures such as Ed25519 \cite{RFC8032} instantiate the same signed-event contract but are not measured by the fixture. The central claim is:
 \begin{center}
 \fbox{\parbox{0.92\linewidth}{\centering
-source class is monotone under derivation and under witness loss alike; when the witness is lost the record demotes to the lowest still-witnessable class, never upward, never silently, with credibility carried intact.}}
+source class is monotone under derivation and under witness loss alike; when the witness is lost the record demotes to a class no higher than the surviving witness supports, never upward, never silently, with credibility carried intact.}}
 \end{center}
 \end{abstract}
 
 \medskip
-\noindent\textbf{Draft status.} This is an early \texttt{\_draft} manuscript. The deterministic conformance fixture in \path{src/fgm/extensions/source_decay.py} is implemented and exercised by \path{tests/extensions/test_source_decay.py}; a multi-seed perturbation sweep, a seeded mutation catalog, and committed JSON result summaries with a SHA-256 manifest are the remaining work before reclassification to \texttt{\_pre}. No empirical claim is made beyond the deterministic fixture.
+\noindent\textbf{Preprint status.} This is a v1 conformance-backed manuscript. The deterministic fixture, randomized property harness, multi-seed perturbation sweep, seeded mutation catalog, and JSON result summaries are implemented and regenerated under \path{results/architecture/}. The empirical claims below are limited to those executable artifacts; deployment security, key management, automated decay triggering, and performance under production load remain outside the evidence envelope.
 
 \medskip
 \noindent\textbf{Reproducibility artifacts.}
 \begin{itemize}
 \item \path{src/fgm/extensions/source_decay.py}
 \item \path{tests/extensions/test_source_decay.py}
+\item \path{tests/extensions/test_source_decay_properties.py}
+\item \path{tests/extensions/test_source_decay_mutation.py}
+\item \path{benchmarks/source_decay.py}
+\item \path{benchmarks/source_decay_properties.py}
+\item \path{benchmarks/source_decay_mutation.py}
+\item \path{benchmarks/source_decay_all.py}
+\item \path{results/architecture/source_decay_summary.json}
+\item \path{results/architecture/source_decay_multiseed_summary.json}
+\item \path{results/architecture/source_decay_properties_summary.json}
+\item \path{results/architecture/source_decay_mutation_summary.json}
+\item \path{results/architecture/source_decay_artifact_manifest.json}
 \end{itemize}
 
 \medskip
@@ -81,7 +92,7 @@ source class is monotone under derivation and under witness loss alike; when the
 
 The source-downgrading chain establishes a writeback discipline for recursive memory. The foundation \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's source class is the meet of its contributors' classes capped by an operation ceiling. Per-record trust valuation \cite{Carboni2026PerRecord} refines that lattice with a scalar layer; time-varying credibility \cite{Carboni2026TimeVaryingCredibility} adds a revisable belief channel that source class is forbidden to track; context-dependent valuation \cite{Carboni2026ContextDependent} indexes the scalar by an authorized task context. Across all four layers, one field is deliberately held still: $\Source(r)$ is fixed at inscription and never moves.
 
-That immutability is correct for derivation. It is incomplete for the full lifecycle of a long-lived memory system. Production agents accumulate records whose provenance erodes for ordinary operational reasons: external URLs expire, API credentials are rotated, archives and logs are pruned, tools are retired, source classifiers are re-versioned, provenance stores become incomplete. For a record whose inscription witness can no longer be verified, the chain so far offers only two outcomes --- retain it at its stale class, which over-trusts it, or let audit replay reject it, which discards useful memory. Neither is what should happen. A long-lived system needs a disciplined third outcome: a record between fully verified and discarded, holding its content and credibility while honestly lowering the class it may route as. This paper specifies the operation that produces that middle state.
+That immutability is correct for derivation. It is incomplete for the full lifecycle of a long-lived memory system. Production agents accumulate records whose provenance erodes for ordinary operational reasons: external URLs expire or drift, API credentials are rotated, archives and logs are pruned, tools are retired, source classifiers are re-versioned, provenance stores become incomplete. Reference-rot and content-drift studies document the same preservation problem for scholarly web references \cite{Klein2014ReferenceRot,Jones2016ContextAdrift}; the memory setting has an analogous witness problem because the content can remain available while the original support becomes unverifiable. For a record whose inscription witness can no longer be verified, the chain so far offers only two outcomes --- retain it at its stale class, which over-trusts it, or let audit replay reject it, which discards useful memory. Neither is what should happen. A long-lived system needs a disciplined third outcome: a record between fully verified and discarded, holding its content and credibility while honestly lowering the class it may route as. This paper specifies the operation that produces that middle state.
 
 The same outcome is the familiar human-memory case \emph{``I believe this is true, but I no longer remember where I learned it.''} A person does not delete a memory when its source is forgotten; the content persists, the felt credibility persists, and only the \emph{routing authority} --- the ability to claim ``I observed this myself'' --- is lost. The engineered operation specified here is the disciplined counterpart of that everyday degradation.
 
@@ -96,7 +107,7 @@ Source downgrading is a meet at derivation time: a derived record cannot exceed 
 \item An anchored, append-only decay log that makes retroactive decay observable (\S\ref{sec:decaylog}).
 \item Threat models for the ways decay could be abused to launder source, each paired with the check that makes it observable (\S\ref{sec:threats}).
 \item An audit-replay regime and six specification invariants for the decay rule (\S\ref{sec:audit}--\S\ref{sec:properties}).
-\item An executable deterministic conformance fixture with five accepted case families and five negative controls (\S\ref{sec:evaluation}).
+\item Executable conformance evidence: a deterministic fixture, a 20-seed scalar perturbation sweep, a randomized tamper harness, seeded mutation probes, and a checksum manifest (\S\ref{sec:evaluation}).
 \end{enumerate}
 
 \section{Background and Scope}
@@ -166,7 +177,7 @@ Witness state & What still verifies & Ceiling $\widehat{w}(w)$ \\
 \end{tabular}
 \end{table}
 
-The taxonomy is a descending ladder. A record whose recall is still witnessed --- whether by a generic recall trace or by a surviving tool-invocation trace --- may decay no higher than $\react$: the system can still attest \emph{that} the record re-entered memory, just not through which original channel. Once only content survives, no recall route can be claimed and the ceiling falls to $\infer$. A bare semantic residue, the gist of a claim with neither verbatim content nor route, caps at $\simsrc$; a record reconstructed from fragments, with nothing independently witnessed, caps at $\fab$. The ceilings are deliberately conservative: a stricter deployment may, for instance, register \texttt{invocation\_trace} at $\infer$ rather than $\react$ if it declines to count an invocation trace as a recall witness.
+The taxonomy is a descending ladder. A record whose recall is still witnessed --- whether by a generic recall trace or by a surviving tool-invocation trace --- may decay no higher than $\react$: the system can still attest \emph{that} the record re-entered memory, just not through which original channel. Once only content survives, no recall route can be claimed and the ceiling falls to $\infer$. A bare semantic residue, the gist of a claim with neither verbatim content nor route, caps at $\simsrc$; a record reconstructed from fragments, with nothing independently witnessed, caps at $\fab$. The ceilings are deliberately conservative registered policy choices: a stricter deployment may, for instance, register \texttt{invocation\_trace} at $\infer$ rather than $\react$ if it declines to count an invocation trace as a recall witness.
 
 \subsection{The decay-policy registry}
 
@@ -202,7 +213,7 @@ Decay is itself a kind of derivation: it extends the provenance closure rather t
 \section{The Decay Log}
 \label{sec:decaylog}
 
-Decay events are committed to an append-only \emph{decay log} $\DecayLog(r)$, anchored against the local policy registry exactly as the credibility log of \cite{Carboni2026TimeVaryingCredibility} is. Each event commits to the prior log head $h_{\mathrm{prior}}$; the new head is the hash of the prior head together with the event identity. A retroactive edit --- rewriting $s_{\mathrm{pre}}$ after the fact, reordering events, or deleting a decay --- changes a downstream head and is detected by audit replay as a log-integrity failure.
+Decay events are committed to an append-only \emph{decay log} $\DecayLog(r)$, anchored against the local policy registry exactly as the credibility log of \cite{Carboni2026TimeVaryingCredibility} is. Each event commits to the prior log head $h_{\mathrm{prior}}$; the new head is the hash of the prior head together with the event identity. A retroactive edit --- rewriting $s_{\mathrm{pre}}$ after the fact, reordering events, or deleting a decay --- changes a downstream head and is detected by audit replay as a log-integrity failure. The fixture realizes the hash with SHA-256 \cite{FIPS1804}; the formal requirement is a fixed content-addressed log-head function, not a benchmark of a particular deployment log.
 
 The decay log is kept \emph{separate} from the credibility log rather than merged into it. The separation preserves the chain's load-bearing invariant that credibility events never touch source: credibility events fold into $\chi_t$, decay events move $\Source$, and keeping the two logs distinct keeps each replay independent and each invariant local. The cost is a second anchored log per record; the benefit is that a reader auditing source movement never has to filter credibility events out of the trace.
 
@@ -312,21 +323,27 @@ A record originates as a direct external observation: $r_0$ with $\Source(r_0)=\
 
 \emph{Second decay.} Later, the provenance store that recorded the recall is itself lost; only the content survives, so the witness state is \emph{content-only}, ceiling $\infer$. A second event with $\rho=\textsf{archive\_loss}$, $s_{\mathrm{pre}}=\react$, $s_{\mathrm{post}}=\infer$ is committed, chained to the first event's log head. The result is $r_2$: $\Source(r_2)=\infer$, $\tau(r_2)=\min(0.75,u_{\infer})=0.60$, $\chi_0(r_2)=0.80$.
 
-Across both decays the content never changes and the credibility scalar $0.80$ is carried intact; only the routing authority falls, $\ext\to\react\to\infer$, each step attested and each step recorded in a log a later auditor can replay. The record now routes as an inference --- ``I believe this, but I can no longer claim I observed it'' --- which is exactly the human-memory phenomenon the operation is designed to model.
+Across both decays the content never changes and the credibility scalar $0.80$ is carried intact; only the routing authority falls, $\ext\to\react\to\infer$, each step attested and each step recorded in a log a later auditor can replay. The record now routes as an inference --- ``I believe this, but I can no longer claim I observed it'' --- matching the source-monitoring motivation of \S\ref{sec:biological} while remaining a software audit rule rather than a cognitive claim.
 
 \section{Executable Conformance Evidence}
 \label{sec:evaluation}
 
-\paragraph{What this evidence shows.} The deterministic fixture in \path{src/fgm/extensions/source_decay.py}, exercised by \path{tests/extensions/test_source_decay.py}, validates that the implementation enforces the specified admissibility checks and that each negative control fails in the predicted way. It is implementation-versus-specification conformance evidence and nothing more: it is not a benchmark of deployment robustness, attestation-scheme strength, or operation under load. The attestation contract is exercised through a dependency-free HMAC-SHA256 authenticator, exactly as the label-transport fixture is; deployment public-key attestation is a compatible strengthening, not a measured result.
+\paragraph{What this evidence shows.} The deterministic fixture in \path{src/fgm/extensions/source_decay.py}, exercised by \path{tests/extensions/test_source_decay.py}, validates that the implementation enforces the specified admissibility checks and that each negative control fails in the predicted way. The randomized harness in \path{tests/extensions/test_source_decay_properties.py} and the mutation probes in \path{tests/extensions/test_source_decay_mutation.py} extend that evidence beyond the fixed cases. It is implementation-versus-specification conformance evidence and nothing more: it is not a benchmark of deployment robustness, attestation-scheme strength, automated trigger correctness, or operation under load. The attestation contract is exercised through a dependency-free HMAC-SHA256 authenticator \cite{RFC2104,FIPS1804}, exactly as the label-transport fixture is; deployment public-key attestation is compatible with the signed-event contract but not a measured result.
 
 \paragraph{Fixture.} The fixture has ten cases: five accepted families and five negative controls.
 \begin{itemize}[leftmargin=1.4em]
 \item \emph{Accepted:} one case per witness state of Table~\ref{tab:witness} --- attestation-expiry decay ($\ext\to\react$, \texttt{recall\_witnessed}), invocation-trace decay ($\tool\to\react$, \texttt{invocation\_trace}, with the credibility scalar checked equal across the decay), archive-loss decay ($\tool\to\infer$, \texttt{content\_only}), semantic-residue decay ($\ext\to\simsrc$, \texttt{semantic\_residue}), and synthetic-reconstruction decay ($\react\to\fab$, \texttt{synthetic\_reconstruction}).
 \item \emph{Negative controls:} upward decay ($\react\to\tool$), horizontal relabel ($\infer\to\infer$), silent decay (tampered attestation), witness-state inflation (decay to $\react$ under a content-only witness), and unregistered reason.
 \end{itemize}
-Under the proposed decay policy --- every guard enabled --- the five accepted cases are admitted with zero accepted-record invariant violations, and the five negative controls are each rejected at their predicted check: \texttt{upward\_decay}, \texttt{horizontal\_relabel}, \texttt{event\_integrity}, and twice \texttt{witness\_justification}. The conformance summary reports zero false acceptances, zero false rejections, and zero accepted-record violations.
+Under the proposed decay policy --- every guard enabled --- the five accepted cases are admitted with zero accepted-record invariant violations, and the five negative controls are each rejected at their predicted check: \texttt{upward\_decay}, \texttt{horizontal\_relabel}, \texttt{event\_integrity}, and twice \texttt{witness\_justification}. The conformance summary in \path{results/architecture/source_decay_summary.json} reports zero false acceptances, zero false rejections, and zero accepted-record violations.
 
-\paragraph{Pending.} A multi-seed perturbation sweep, a seeded mutation catalog disabling one guard at a time, and committed JSON result summaries with a SHA-256 reproduction manifest --- the conformance regime the other chain manuscripts carry --- are the remaining work before this manuscript moves from \texttt{\_draft} to \texttt{\_pre}.
+\paragraph{Multi-seed perturbation.} The 20-seed perturbation sweep in \path{results/architecture/source_decay_multiseed_summary.json} jitters the deterministic fixture's source-integrity scalars by $0.01$ across seeds $0$--$19$. The maximum over all seeds is $0.0$ for false-acceptance rate, false-rejection rate, accepted-record violation rate, downward-source violation rate, credibility-persistence violation rate, provenance-extension violation rate, event-integrity violation rate, witness-justification violation rate, and scalar-reclip violation rate.
+
+\paragraph{Randomized tamper harness.} The randomized harness in \path{benchmarks/source_decay_properties.py} generated 500 valid decays and 500 tampered counterparts. The proposed rule accepted all 500 valid decays, rejected all 500 tampered decay events, and produced zero accepted-record audit violations. The summary is stored in \path{results/architecture/source_decay_properties_summary.json}.
+
+\paragraph{Seeded mutation probes.} The seeded mutation pass in \path{benchmarks/source_decay_mutation.py} disables or corrupts one guard surface long enough to produce an unsafe committed record, then replays the result under strict audit. The catalog covers downward-only movement, horizontal laundering, event integrity, witness justification, credibility persistence, provenance extension, decay-log head integrity, and scalar re-clipping. The artifact \path{results/architecture/source_decay_mutation_summary.json} reports eight mutants, eight detections, and detection rate $1.0$.
+
+\paragraph{Manifest.} The reproduction manifest \path{results/architecture/source_decay_artifact_manifest.json} records the regeneration commands, input seeds, dependency-lock hash, git commit, dirty-tree flag, byte counts, and SHA-256 digest for each source-decay result artifact.
 
 \section{Discussion and Limitations}
 \label{sec:discussion}
@@ -348,11 +365,11 @@ Decay is operator- or policy-triggered; this paper does not specify automated tr
 
 An earlier framing of this work assumed source decay was a biological phenomenon with no engineered counterpart. The reasoning was natural: a human memory loses its source tag because cognition is lossy under load, whereas a software record stored as bound data --- content, source label, scalar valuation, credibility head, context, and provenance closure committed together --- does not erode. Left alone, the bytes are exact a decade later. Under that assumption the chain's immutability of $\Source(r)$ looked complete, and source decay looked like a feature imported from biology that engineered memory simply did not need.
 
-That assumption is wrong, but instructively so. Engineered memory does not forget the way a brain forgets --- diffusely, under cognitive pressure, with no identifiable event --- yet it loses provenance for two concrete reasons. The first is \emph{operational witness loss}: the record's bytes stay exact, but the world its witness points at decays. External-channel attestations expire, API credentials rotate, transparency logs and archives are pruned, registries are revoked, source classifiers are re-versioned. The source label still reads $\ext$, but the channel it names can no longer be verified. The record did not change; its witness became unverifiable. This is the failure surface the present paper addresses, and it is why the abstract leads with operational reality rather than with the biological analogy.
+That assumption is wrong, but instructively so. Engineered memory does not forget the way a brain forgets --- diffusely, under cognitive pressure, with no identifiable event --- yet it loses provenance for two concrete reasons. The first is \emph{operational witness loss}: the record's bytes stay exact, but the world its witness points at decays. External-channel attestations expire, API credentials rotate, transparency logs and archives are pruned, registries are revoked, source classifiers are re-versioned, and web references suffer link rot or content drift \cite{Klein2014ReferenceRot,Jones2016ContextAdrift}. The source label still reads $\ext$, but the channel it names can no longer be verified. The record did not change; its witness became unverifiable. This is the failure surface the present paper addresses, and it is why the abstract leads with operational reality rather than with the biological analogy.
 
 The second reason is \emph{lossy transformation}: a memory system re-encodes its own stored records --- summarization, compression, embedding, schema migration, deduplication --- and a lossy re-encoding can drop part of the witness. That is an internal cause rather than an external one; it is the subject of separate future work (\S\ref{sec:future}), and the present paper does not treat it.
 
-So engineered memory is not immune to provenance loss --- but, unlike a brain, every instance of it has an identifiable cause and an identifiable moment. That is precisely what lets source decay be an \emph{explicit, attested, downward-only} operation in software when it cannot be one in cognition: the loss is not diffuse drift, so the demotion can be a logged event.
+So engineered memory is not immune to provenance loss --- but the source-decay model only covers losses with an identifiable cause and an identifiable moment. That is precisely what lets source decay be an \emph{explicit, attested, downward-only} operation in software when it cannot be one in cognition: the loss is not diffuse drift, so the demotion can be a logged event.
 
 \section{Connection to Biological Memory}
 \label{sec:biological}
@@ -378,12 +395,12 @@ Source decay & ``I believe this, but I no longer remember where I learned it.'' 
 \end{tabular}
 \end{table}
 
-Source decay gives the last row a concrete mechanism rather than a directional gesture. The source-monitoring literature documents that humans routinely lose the ``who told me / how I came to know it'' tag while retaining content and confidence \cite{JohnsonHashtroudiLindsay1993,Loftus2005Misinformation}; constructive-memory accounts make the same point about the reconstructive character of recall \cite{SchacterAddis2007}. The decay operation is the engineered counterpart of that tag loss --- but with a discipline biological memory lacks: the demotion is explicit, attested, downward-only, and audit-replayable. A brain loses source tags under cognitive load and cannot say when; a memory system that implements source decay loses them only through a logged event a later auditor can replay. As with the analogy in the time-varying-credibility manuscript, the cognitive-science work is cited as motivation, not as a result this paper establishes.
+Source decay gives the last row a concrete mechanism rather than a directional gesture. The source-monitoring and misinformation-effect literatures document cases in which people retain content while misremembering or losing the ``who told me / how I came to know it'' tag \cite{JohnsonHashtroudiLindsay1993,Loftus2005Misinformation}; constructive-memory accounts make the same point about the reconstructive character of recall \cite{SchacterAddis2007}. The decay operation is the engineered counterpart of that tag loss --- but with a discipline biological memory lacks: the demotion is explicit, attested, downward-only, and audit-replayable. A brain loses source tags under cognitive load and cannot say when; a memory system that implements source decay loses them only through a logged event a later auditor can replay. As with the analogy in the time-varying-credibility manuscript, the cognitive-science work is cited as motivation, not as a result this paper establishes.
 
 \section{Future Work}
 \label{sec:future}
 
-\paragraph{Conformance hardening.} A multi-seed perturbation sweep, a seeded mutation catalog, and committed JSON summaries with a reproduction manifest, matching the regime of the other chain manuscripts.
+\paragraph{Deployment attestation.} The v1 fixture uses dependency-free HMAC-SHA256 authenticators \cite{RFC2104,FIPS1804} so the conformance tests can run without external cryptographic packages. A deployment-oriented release should add public-key signature backends such as Ed25519 \cite{RFC8032}, key-rotation semantics, and external log-inclusion proofs while preserving the same signed-event and audit-replay contracts.
 
 \paragraph{Descendant propagation.} A lazy descendant re-inscription rule --- re-deriving a descendant under current contributor classes at its next re-derivation --- with a cost model, so that decay propagation does not require an eager closure recomputation.
 
@@ -398,9 +415,12 @@ Source decay gives the last row a concrete mechanism rather than a directional g
 \section{Conclusion}
 \label{sec:conclusion}
 
-Source downgrading holds the source field still under derivation. Source decay is what happens when the witness for that field is lost: not deletion, not silent retention, but an attested, downward-only demotion to the lowest class the surviving witness still supports, with content and credibility carried intact. The architectural value is a state a long-lived memory system did not previously have --- a disciplined middle ground between fully verified and discarded --- and its one-line statement is the headline of this paper: \emph{source decay converts provenance failure from a deletion event into an auditable demotion event.} The two operations together make the integrity lattice direction the only legal direction of source movement --- by derivation or by decay, source moves only downward, and never silently. A record can forget where it came from without forgetting what it is, provided the forgetting is itself inscribed.
+Source downgrading holds the source field still under derivation. Source decay is what happens when the witness for that field is lost: not deletion, not silent retention, but an attested, downward-only demotion to a class no higher than the surviving witness supports, with content and credibility carried intact. The architectural value is a state a long-lived memory system did not previously have --- a disciplined middle ground between fully verified and discarded --- and its one-line statement is the headline of this paper: \emph{source decay converts provenance failure from a deletion event into an auditable demotion event.} The two operations together make the integrity lattice direction the only legal direction of source movement --- by derivation or by decay, source moves only downward, and never silently. A record can forget where it came from without forgetting what it is, provided the forgetting is itself inscribed.
 
-\begin{thebibliography}{9}
+\medskip
+\noindent\textbf{Release status.} This is a v1 preprint-ready manuscript backed by deterministic, randomized, multi-seed, and mutation conformance artifacts. The source, fixtures, benchmarks, tests, and generated artifacts are maintained at \url{https://github.com/carboni123/source-downgrading-extensions} under an MIT licence (see \path{LICENSE} in the repository root). The exact reviewed commit hash and an archived snapshot identifier (Zenodo or equivalent) are filled at venue or arXiv submission against the tagged release; the manifest \path{results/architecture/source_decay_artifact_manifest.json} is regenerated from that commit so it records \texttt{dirty\_tree=false}.
+
+\begin{thebibliography}{99}
 
 \bibitem{Carboni2026SourceDowngrading}
 D.~F.~Carboni.
@@ -422,6 +442,36 @@ D.~F.~Carboni.
 D.~F.~Carboni.
 \newblock Context-Dependent Integrity Valuation: A Fixed-Context Integrity Meet for Source-Downgraded Recursive Memory.
 \newblock Manuscript, 2026.
+
+\bibitem{Klein2014ReferenceRot}
+M.~Klein, H.~Van de Sompel, R.~Sanderson, H.~Shankar, L.~Balakireva, K.~Zhou, and R.~Tobin.
+\newblock Scholarly context not found: One in five articles suffers from reference rot.
+\newblock \emph{PLOS ONE}, 9(12):e115253, 2014.
+\newblock \texttt{doi:10.1371/journal.pone.0115253}.
+
+\bibitem{Jones2016ContextAdrift}
+S.~M.~Jones, H.~Van de Sompel, H.~Shankar, M.~Klein, R.~Tobin, and C.~Grover.
+\newblock Scholarly context adrift: Three out of four URI references lead to changed content.
+\newblock \emph{PLOS ONE}, 11(12):e0167475, 2016.
+\newblock \texttt{doi:10.1371/journal.pone.0167475}.
+
+\bibitem{RFC2104}
+H.~Krawczyk, M.~Bellare, and R.~Canetti.
+\newblock HMAC: Keyed-Hashing for Message Authentication.
+\newblock RFC 2104, Internet Engineering Task Force, 1997.
+\newblock \texttt{doi:10.17487/RFC2104}.
+
+\bibitem{FIPS1804}
+National Institute of Standards and Technology.
+\newblock Secure Hash Standard (SHS).
+\newblock FIPS PUB 180-4, 2015.
+\newblock \texttt{doi:10.6028/NIST.FIPS.180-4}.
+
+\bibitem{RFC8032}
+S.~Josefsson and I.~Liusvaara.
+\newblock Edwards-Curve Digital Signature Algorithm (EdDSA).
+\newblock RFC 8032, Internet Engineering Task Force, 2017.
+\newblock \texttt{doi:10.17487/RFC8032}.
 
 \bibitem{JohnsonHashtroudiLindsay1993}
 M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.

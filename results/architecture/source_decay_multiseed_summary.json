@@ -1,0 +1,69 @@
+{
+  "jitter": 0.01,
+  "max": {
+    "accepted_record_violation_rate": 0.0,
+    "credibility_violation_rate": 0.0,
+    "downward_violation_rate": 0.0,
+    "event_integrity_violation_rate": 0.0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection_rate": 0.0,
+    "provenance_violation_rate": 0.0,
+    "scalar_reclip_violation_rate": 0.0,
+    "witness_violation_rate": 0.0
+  },
+  "mean": {
+    "accepted_record_violation_rate": 0.0,
+    "credibility_violation_rate": 0.0,
+    "downward_violation_rate": 0.0,
+    "event_integrity_violation_rate": 0.0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection_rate": 0.0,
+    "provenance_violation_rate": 0.0,
+    "scalar_reclip_violation_rate": 0.0,
+    "witness_violation_rate": 0.0
+  },
+  "min": {
+    "accepted_record_violation_rate": 0.0,
+    "credibility_violation_rate": 0.0,
+    "downward_violation_rate": 0.0,
+    "event_integrity_violation_rate": 0.0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection_rate": 0.0,
+    "provenance_violation_rate": 0.0,
+    "scalar_reclip_violation_rate": 0.0,
+    "witness_violation_rate": 0.0
+  },
+  "seeds": [
+    0,
+    1,
+    2,
+    3,
+    4,
+    5,
+    6,
+    7,
+    8,
+    9,
+    10,
+    11,
+    12,
+    13,
+    14,
+    15,
+    16,
+    17,
+    18,
+    19
+  ],
+  "std": {
+    "accepted_record_violation_rate": 0.0,
+    "credibility_violation_rate": 0.0,
+    "downward_violation_rate": 0.0,
+    "event_integrity_violation_rate": 0.0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection_rate": 0.0,
+    "provenance_violation_rate": 0.0,
+    "scalar_reclip_violation_rate": 0.0,
+    "witness_violation_rate": 0.0
+  }
+}

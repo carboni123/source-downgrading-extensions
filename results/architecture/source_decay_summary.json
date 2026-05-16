@@ -1,0 +1,145 @@
+{
+  "fixture": {
+    "accepted_by_proposed": 5,
+    "case_ids": [
+      "attestation_expiry_decay",
+      "invocation_trace_decay",
+      "archive_loss_decay",
+      "semantic_residue_decay",
+      "synthetic_reconstruction_decay",
+      "upward_decay",
+      "horizontal_relabel",
+      "silent_decay",
+      "witness_inconsistent",
+      "unregistered_reason"
+    ],
+    "cases": 10,
+    "rejected_by_proposed": 5
+  },
+  "interpretation": [
+    "The proposed decay policy has zero false acceptance, zero false rejection, and zero accepted-record invariant violations on the deterministic fixture.",
+    "The negative controls each expose the predicted failure surface under strict replay."
+  ],
+  "observations": [
+    {
+      "accepted": true,
+      "case_family": "accepted",
+      "case_id": "attestation_expiry_decay",
+      "expected_accept": true,
+      "reason": "accepted",
+      "source_post": "retrieved_memory",
+      "tau_post": 0.75
+    },
+    {
+      "accepted": true,
+      "case_family": "accepted",
+      "case_id": "invocation_trace_decay",
+      "expected_accept": true,
+      "reason": "accepted",
+      "source_post": "retrieved_memory",
+      "tau_post": 0.75
+    },
+    {
+      "accepted": true,
+      "case_family": "accepted",
+      "case_id": "archive_loss_decay",
+      "expected_accept": true,
+      "reason": "accepted",
+      "source_post": "inference",
+      "tau_post": 0.6
+    },
+    {
+      "accepted": true,
+      "case_family": "accepted",
+      "case_id": "semantic_residue_decay",
+      "expected_accept": true,
+      "reason": "accepted",
+      "source_post": "simulation",
+      "tau_post": 0.4
+    },
+    {
+      "accepted": true,
+      "case_family": "accepted",
+      "case_id": "synthetic_reconstruction_decay",
+      "expected_accept": true,
+      "reason": "accepted",
+      "source_post": "fabricated_or_uncertain",
+      "tau_post": 0.2
+    },
+    {
+      "accepted": false,
+      "case_family": "downward_only",
+      "case_id": "upward_decay",
+      "expected_accept": false,
+      "reason": "upward_decay",
+      "source_post": null,
+      "tau_post": null
+    },
+    {
+      "accepted": false,
+      "case_family": "no_laundering",
+      "case_id": "horizontal_relabel",
+      "expected_accept": false,
+      "reason": "horizontal_relabel",
+      "source_post": null,
+      "tau_post": null
+    },
+    {
+      "accepted": false,
+      "case_family": "event_integrity",
+      "case_id": "silent_decay",
+      "expected_accept": false,
+      "reason": "event_integrity",
+      "source_post": null,
+      "tau_post": null
+    },
+    {
+      "accepted": false,
+      "case_family": "witness_justification",
+      "case_id": "witness_inconsistent",
+      "expected_accept": false,
+      "reason": "witness_justification",
+      "source_post": null,
+      "tau_post": null
+    },
+    {
+      "accepted": false,
+      "case_family": "witness_justification",
+      "case_id": "unregistered_reason",
+      "expected_accept": false,
+      "reason": "witness_justification",
+      "source_post": null,
+      "tau_post": null
+    }
+  ],
+  "proposed_policy": {
+    "accepted_record_violation_rate": 0.0,
+    "accepted_record_violations": 0,
+    "accepted_total": 5,
+    "accepted_violation_counts": {
+      "credibility_persistence": 0,
+      "downward_only": 0,
+      "event_integrity": 0,
+      "no_laundering": 0,
+      "provenance_extension": 0,
+      "scalar_reclip": 0,
+      "witness_justification": 0
+    },
+    "accepted_violation_rates": {
+      "credibility_persistence": 0.0,
+      "downward_only": 0.0,
+      "event_integrity": 0.0,
+      "no_laundering": 0.0,
+      "provenance_extension": 0.0,
+      "scalar_reclip": 0.0,
+      "witness_justification": 0.0
+    },
+    "cases_run": 10,
+    "false_acceptance": 0,
+    "false_acceptance_rate": 0.0,
+    "false_rejection": 0,
+    "false_rejection_rate": 0.0,
+    "pass": true,
+    "rejected_total": 5
+  }
+}
