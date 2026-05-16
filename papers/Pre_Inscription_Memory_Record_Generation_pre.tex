@@ -320,6 +320,28 @@ Assume a derived candidate $k$ has a non-empty complete material-contributor wit
 By completeness, every material contributor is one of the $c_i$. Equation~\ref{eq:channel-invariant} bounds $\Source(r)$ by the meet of $\gamma(o)$ and the source label of every $c_i$. A meet in the integrity order is no greater than each term. Therefore $\Source(r)\preceq\gamma(o)$ and $\Source(r)\preceq\Source(c_i)$ for every material contributor.
 \end{proof}
 
+\subsection{Contributor witnesses and grounding witnesses}
+\label{sec:grounding}
+
+The witness machinery above is structural. Requirement~\ref{req:completeness} constrains the \emph{shape} of a candidate's support graph; it does not constrain that graph's leaves. It is worth separating two notions that the single word ``witness'' has so far carried at once.
+
+\begin{definition}[Contributor witness]
+The contributor witness of a candidate $k$ is the structural object $\Direct(k)$: the ordered set of material contributors that support $k$. It is internal to the support graph and is the object Requirement~\ref{req:completeness} audits.
+\end{definition}
+
+\begin{definition}[Grounding witness]
+A grounding witness is a primary record whose source label is assigned by a channel the agent did not author. In the content-source order $\fab\prec\simsrc\prec\infer\prec\react\prec\tool\prec\ext$, the classes $\fab,\simsrc,\infer$ are self-authored, whereas tool observations, external observations, and raw user input are externally coupled. A derived record is \emph{grounded} when its transitive provenance closure (Equation~\ref{eq:prov}) reaches at least one grounding witness. Reactivated memory carries grounding transitively, through the record it reactivates.
+\end{definition}
+
+The two notions are independent. A candidate can satisfy contributor completeness with a support graph closed under the self-authored classes $\{\fab,\simsrc,\infer\}$ (a chain of inferences citing inferences) and still hold no grounding witness anywhere in its provenance closure.
+
+\begin{assumption}[Grounding-witness boundary condition]
+\label{asm:grounding}
+Every derived semantic memory intended to carry evidential weight has, in its transitive provenance closure, at least one grounding witness. Equivalently, no evidentially load-bearing derived record is supported by a graph closed under $\{\fab,\simsrc,\infer\}$ alone.
+\end{assumption}
+
+Assumption~\ref{asm:grounding} is not discharged by Requirement~\ref{req:completeness}, and it is not enforced by the gate of Section~\ref{sec:pipeline}: completeness audits graph shape and the meet bounds the source label, but neither checks whether the graph touches the world. The omission is safe for the results of this paper. An ungrounded derived record is still non-amplifying: Proposition~\ref{prop:witnessed} holds, and the meet correctly caps the record at \infer. The concern is not the safety of the write but the worth of the record. A memory store whose every record is bounded by \infer\ carries no integrity gradient for a later selection step to act on. Why an ungrounded memory economy is not merely incomplete but optimizes the wrong objective (internal coherence in place of correspondence) is upstream of this paper and of the source-axis chain as a whole; it is recorded in \path{references/Witness_Grounding_future_work.md}.
+
 \section{The Pre-Inscription Pipeline}
 \label{sec:pipeline}
 
@@ -534,6 +556,9 @@ This version contains no measured results. It is publishable as a specification 
 \paragraph{Privacy and retention are orthogonal.}
 Capturing raw events improves auditability but increases privacy and retention obligations. This paper specifies integrity requirements; deployment policy must separately decide retention windows, redaction, encryption, access control, and user deletion semantics.
 
+\paragraph{Grounding is assumed, not enforced.}
+Assumption~\ref{asm:grounding} requires that an evidentially load-bearing derived memory reach a grounding witness in its provenance closure. The pipeline of Section~\ref{sec:pipeline} does not check this. It enforces contributor completeness and the source-downgrading meet, both of which a self-authored support graph satisfies. A derived record built entirely from \infer-class contributors is gate-admissible and non-amplifying, yet a store of such records is indistinguishable, at selection time, from coherent residue. Enforcing or even measuring grounding is left to the upstream treatment in Section~\ref{sec:future}.
+
 \section{Future Work}
 \label{sec:future}
 
@@ -548,6 +573,9 @@ A benchmark should compare raw transcript capture, witness-free summarization, s
 
 \paragraph{Label transport at the boundary.}
 Cross-agent imports must preserve source labels, authority scopes, contributors, policy hashes, and provenance envelopes. Without verified import policy, the pre-inscription layer must treat provider memories as unverified claims, not as local primary observations.
+
+\paragraph{Witness grounding.}
+This paper certifies that a derived memory is contributor-complete; it assumes, but does not establish, that the memory is grounded (Assumption~\ref{asm:grounding}). The upstream question is why an ungrounded memory economy still runs but optimizes internal coherence in place of correspondence, and what minimal grounding channel restores it. That question is foundational to the entire source-axis chain rather than specific to pre-inscription, and is recorded as a research note in \path{references/Witness_Grounding_future_work.md}.
 
 \paragraph{Unified source-axis model.}
 The pre-inscription layer is upstream of the existing source-axis chain. A unified account should show how raw workflow events become primary records, how derived records pass source downgrading, how per-record valuation and context-dependent valuation refine the meet, how credibility revises belief without moving source, and how source decay demotes records when witnesses are lost.

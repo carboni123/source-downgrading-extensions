@@ -118,6 +118,45 @@ to a preprint draft on explicit request.
    - Manuscript: `papers/Source_Decay_pre.tex` (`_pre` suffix; deterministic,
      randomized, multi-seed, and mutation conformance artifacts committed).
 
+**Upstream paper (preprint-ready specification):** Pre-Inscription Memory Record
+Generation specifies the record-generation layer that sits before the entire
+writeback chain. Source downgrading assumes typed input records, operation
+labels, and contributor witnesses already exist; the pre-inscription layer is
+what turns raw workflow traces — user turns, assistant outputs, tool calls,
+retrieval hits, provider imports, direct memory requests — into those typed
+objects. Its product rule is: no derived semantic memory write without
+contributor witnesses.
+   - Future-work source: `references/Pre_Inscription_Layer_future_work.md`.
+   - Code module: none yet — this is a specification and benchmark-design
+     manuscript; an implementation pass is future work.
+   - Required claim: the pre-inscription layer is conservative with respect to
+     source downgrading — it supplies records, scopes, and witnesses but cannot
+     license a derived source label above the meet over the operation ceiling
+     and material contributors; authority scope is kept separate from source
+     integrity.
+   - Manuscript: `papers/Pre_Inscription_Memory_Record_Generation_pre.tex`
+     (`_pre` suffix; no empirical fixture reported — quantitative items are
+     stated as acceptance gates for the next implementation pass).
+   - Position: upstream of the numbered chain items 1-4. Its grounding-witness
+     boundary condition is stated as an explicit assumption in the manuscript
+     and accounted for in the Witness Grounding note below.
+
+**Upstream research note (not yet a paper):** Witness Grounding generalizes the
+Pre-Inscription contributor-witness rule into a claim about the whole memory
+economy: without a grounding-witness channel — a primary record from a source
+the agent did not author — memory selection still runs but optimizes internal
+coherence in place of correspondence, converging on self-consistent
+confabulation. Grounding witnesses are what create the integrity gradient any
+memory-selection step needs. It is the upstream account of the grounding-witness
+boundary condition now stated as an assumption in the Pre-Inscription manuscript.
+   - Research note: `references/Witness_Grounding_future_work.md`.
+   - Status: research note only — not promoted to a draft. Whether it becomes a
+     standalone chain paper or folds into the eventual SIMReC synthesis is an
+     open question recorded in the note.
+   - Caution: the note carries a deliberately bracketed consciousness conjecture.
+     Keep it at conjecture status — necessary-condition framing only, never an
+     empirical, proven, or "SIMReC + witnesses = consciousness" claim.
+
 When drafting a paper, begin from the relevant subsection in
 `references/Source_Downgrading.tex`, cross-check `docs/ROADMAP.md` and the
 matching extension stub, and read the prior chain papers so foundational
