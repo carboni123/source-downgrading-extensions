@@ -27,7 +27,18 @@
 \newcommand{\Source}{\mathsf{Source}}
 \newcommand{\Prov}{\mathsf{Prov}}
 \newcommand{\Transform}{\mathsf{Transform}}
+\newcommand{\TransformMany}{\mathsf{TransformMany}}
+\newcommand{\AuditReplay}{\mathsf{AuditReplay}}
 \newcommand{\Witness}{\mathsf{Witness}}
+\newcommand{\Required}{\mathsf{Required}}
+\newcommand{\Verifies}{\mathsf{Verifies}}
+\newcommand{\Binds}{\mathsf{Binds}}
+\newcommand{\Authoritative}{\mathsf{Authoritative}}
+\newcommand{\AdmissibleDelta}{\mathsf{AdmissibleDelta}}
+\newcommand{\CanonContent}{\mathsf{CanonContent}}
+\newcommand{\CanonWitness}{\mathsf{CanonWitness}}
+\newcommand{\CanonEvent}{\mathsf{CanonEvent}}
+\newcommand{\Hash}{\mathsf{Hash}}
 \newcommand{\Intervals}{\mathcal{I}}
 \newcommand{\Log}{\mathcal{L}}
 \newcommand{\meet}{\operatorname{meet}}
@@ -40,7 +51,7 @@
 \newcommand{\transformop}{\ensuremath{\mathrm{transform}}}
 
 \title{Lossy Memory Transformation:\\
-An Integrity Rule for Re-encoded Recursive Memory Records}
+A Replayable Integrity Specification for Re-encoded Memory Records}
 \author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
 \date{}
 
@@ -50,9 +61,9 @@ An Integrity Rule for Re-encoded Recursive Memory Records}
 \begin{abstract}
 \noindent\textbf{Problem.} A recursive-memory system may summarize, compress, embed, deduplicate, migrate, or export stored records as part of a deployment's memory-maintenance policy. Those operation families are well established in adjacent literatures on summarization, compression, information retrieval, record linkage, and provenance-aware data management \cite{NenkovaMcKeown2011,Shannon1959,CoverThomas2006,SaltonWongYang1975,ManningRaghavanSchutze2008,FellegiSunter1969,MoreauMissier2013}. If those operations are treated only as storage or indexing details, source authority can be laundered under the source-downgrading threat model \cite{Carboni2026SourceDowngrading}. Under source downgrading, however, a stored record is not only content: it is content plus source label, scalar valuation, credibility state, context, and provenance witness. A transformation that changes content or drops part of that witness changes what the transformed record may honestly claim. If the system silently lets a summary, embedding, or migrated record inherit the original authority, it creates a new laundering channel.
 
-\noindent\textbf{Proposed rule.} This paper introduces \emph{lossy memory transformation}: a transformation-integrity rule for records whose content or inscription witness is re-encoded after inscription. A verified-lossless transformation is transparent: if content and every witness component are preserved, integrity is unchanged. A lossy transformation is a derivation: the transformed record's authoritative source class, scalar valuation, credibility status, and context authority are bounded by the meet of the pre-transformation record, the transformation operation ceiling, and the weakest successfully verified surviving witness component. Dropped or readable-but-unverified components may be retained only as non-authoritative annotations.
+\noindent\textbf{Proposed rule.} This paper introduces \emph{lossy memory transformation}: a transformation-integrity rule for records whose content or inscription witness is re-encoded after inscription. A verified-lossless transformation is transparent: if content and every witness component are preserved, integrity is unchanged. A lossy transformation is a derivation: the transformed record's authoritative source class, scalar valuation, credibility status, and context authority are bounded by the meet of the pre-transformation record, the transformation operation ceiling, and the policy-computed witness ceiling $\gamma_P(\Delta,k)$. Dropped or readable-but-unverified components may be retained only as non-authoritative annotations.
 
-\noindent\textbf{Formal guarantee.} Relative to a registered transformation-policy registry, a correct attestation contract, and the prior source-downgrading chain, the $\Transform$ operation constructs records satisfying six specification invariants: lossless transparency, lossy-as-derivation, witness-bounded authority, transformation-event integrity, no laundering by transformation, and provenance extension. These are rule-level well-formedness invariants, not preservation theorems over arbitrary storage systems or summarization models.
+\noindent\textbf{Formal guarantee.} Relative to a registered transformation-policy snapshot, canonicalization function, key registry, and the prior source-downgrading chain, the $\Transform$ operation and $\AuditReplay$ check construct and admit records satisfying six specification invariants: lossless transparency, lossy-as-derivation, witness-bounded authority, transformation-event integrity, no laundering by transformation, and provenance extension. These are rule-level well-formedness invariants, not preservation theorems over arbitrary storage systems or summarization models.
 
 \noindent\textbf{Scope.} The contribution is the specification, threat model, audit-replay regime, formal invariants, and an executable-fixture plan. This draft does not yet include a committed implementation, benchmark, randomized property harness, or mutation catalog. It makes no empirical claims. The central claim is:
 \begin{center}
@@ -62,7 +73,7 @@ a transformation that preserves the full inscription witness is integrity-transp
 \end{abstract}
 
 \medskip
-\noindent\textbf{Draft status.} This is a \texttt{\_draft} manuscript created from \path{references/Lossy_Transformation_future_work.md}. It is pre-implementation: no experiment, benchmark, JSON result summary, or mutation report exists yet. All claims below are specification claims or literature-supported motivation. The manuscript should not be renamed to \texttt{\_pre} until a deterministic fixture, randomized checks, mutation probes, and committed result artifacts exist.
+\noindent\textbf{Draft status.} This is a \texttt{\_draft} specification manuscript created from \path{references/Lossy_Transformation_future_work.md}. It is pre-implementation: no experiment, benchmark, JSON result summary, or mutation report exists yet. All claims below are specification claims or literature-supported motivation. The manuscript should not be renamed to \texttt{\_pre} or framed as a full conformance paper until a deterministic fixture, randomized checks, mutation probes, and committed result artifacts exist.
 
 \medskip
 \noindent\textbf{Reproducibility artifacts planned, not yet implemented.}
@@ -74,7 +85,7 @@ a transformation that preserves the full inscription witness is integrity-transp
 \end{itemize}
 
 \medskip
-\noindent\textbf{Claim-evidence boundary.} This validation pass separates four kinds of statements. First, formal rule claims are specification claims supported by the definitions and Proposition~\ref{prop:nonamp}. Second, inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts. Third, background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Fourth, implementation and empirical-result claims are deliberately absent: the lossy-transformation module, tests, benchmarks, and result summaries are planned artifacts, not evidence used by this draft.
+\noindent\textbf{Claim-evidence boundary.} This validation pass separates four kinds of statements. First, formal rule claims are specification claims supported by the definitions and Propositions~\ref{prop:transform-soundness}--\ref{prop:no-silent}. Second, inherited chain claims cite the source-downgrading, valuation, credibility, context, transport, and decay manuscripts. Third, background claims about summarization, lossy coding, vector-space indexing, record linkage, provenance, and signatures cite external literature or standards. Fourth, implementation and empirical-result claims are deliberately absent: the lossy-transformation module, tests, benchmarks, and result summaries are planned artifacts, not evidence used by this draft.
 
 \medskip
 \noindent\textbf{Keywords:} recursive memory, source downgrading, lossy transformation, summarization, embeddings, provenance, audit replay.
@@ -94,9 +105,9 @@ Source decay and lossy transformation are siblings, not synonyms. Source decay a
 \paragraph{Contributions.}
 \begin{enumerate}
 \item A five-case taxonomy for transformation outcomes: lossless, lossy-derived, metadata-preserving lossy, metadata-dropping, and partially corrupted witness (\S\ref{sec:taxonomy}).
-\item A formal transformation event and $\Transform$ operation that binds transformation kind, witness delta, operation ceiling, content hashes, and attestation (\S\ref{sec:operation}).
-\item A witness-delta model that separates verified surviving fields from readable but non-authoritative annotations (\S\ref{sec:witness-delta}).
-\item Threat models for transformation laundering and audit checks that make those attacks observable (\S\ref{sec:threats}--\S\ref{sec:audit}).
+\item A formal transformation event and $\Transform$ operation that bind transformation kind, witness delta, policy snapshot, canonicalization version, content hashes, implementation identifier, and attestation (\S\ref{sec:operation}).
+\item A witness-delta model with explicit required-component, replay, binding, authoritative-field, and admissibility predicates (\S\ref{sec:witness-delta}).
+\item Threat models for transformation laundering and an audit-replay algorithm that makes those attacks observable (\S\ref{sec:threats}--\S\ref{sec:audit}).
 \item Six specification invariants for the transformation rule (\S\ref{sec:properties}).
 \item A fixture plan for turning this draft into a conformance-backed preprint (\S\ref{sec:evaluation-plan}).
 \end{enumerate}
@@ -117,12 +128,21 @@ The draft assumes the following prior contracts:
 \end{enumerate}
 This paper does not re-prove those contracts. It adds the transformation rule that applies when a record is re-encoded after inscription.
 
+\subsection{Minimal standalone substrate}
+\label{sec:substrate}
+
+For standalone readability, this draft uses the following compact substrate. A record is a tuple
+\[
+r=(\mathrm{id},x,s,\tau,\chi,\kappa,D,\Prov,\mu),
+\]
+where $\mathrm{id}$ is the record identifier, $x$ is the canonicalizable content payload, $s\in\Sigma$ is the source class, $\tau\in[0,1]$ is the scalar integrity valuation, $\chi$ is the credibility side channel, $\kappa$ is the context identifier and policy hash, $D$ is the set of direct contributors, $\Prov$ is the transitive provenance closure, and $\mu$ is non-authoritative metadata. The source classes form a finite chain, and $\meet$ is the minimum under that chain. A derived record is well formed only if its source class is at-or-below the meet of its contributors and operation ceiling, its scalar is clipped into the interval of the stored class, its credibility side channel does not promote source, and its provenance closure contains the closure of its contributors. The prior manuscripts define those inherited rules; the present paper uses them as the substrate over which transformation replay operates.
+
 \subsection{Non-claims}
 \label{sec:non-claims}
 
 \begin{enumerate}
 \item This is not a compression, summarization, embedding, migration, or deduplication algorithm. It is the integrity discipline those algorithms must satisfy when they produce memory records.
-\item It does not claim that a summary is semantically faithful. Faithfulness is a model- or task-level property; this rule only bounds what authority the summary may carry.
+\item It does not claim that a summary is semantically faithful. Faithfulness is a model- or task-level property; this rule only establishes lineage integrity and authority non-amplification.
 \item It does not let credibility repair source loss. Credibility may be carried or re-bounded according to policy, but it cannot raise source authority.
 \item It does not delete originals. Transformation produces a new record unless a deployment proves identity-preserving losslessness.
 \item It does not replace source decay. Decay handles witness loss without content change; transformation handles system-performed re-encoding.
@@ -165,32 +185,88 @@ A summary can keep enough lineage to audit where it came from. In that case it i
 If a migration or export drops the fields required to bind the new object to the original witness, the result cannot claim verified derivation. It may be retained as source-uncertain content, quarantined, or rejected.
 
 \paragraph{Partially corrupted witness.}
-A central case is partial survival. A record may keep a readable source label, a stale credibility scalar, or a textual provenance note while losing the attestation needed to make that field authoritative. The rule is conservative: authoritative fields are bounded by the weakest successfully verified witness component, and everything else is annotation.
+A central case is partial survival. A record may keep a readable source label, a stale credibility scalar, or a textual provenance note while losing the attestation needed to make that field authoritative. The rule is conservative: authoritative fields are bounded by $\gamma_P(\Delta,k)$, the meet over component-support ceilings, and everything else is annotation.
+
+\section{Canonicalization and Losslessness}
+\label{sec:canonicalization}
+
+\begin{definition}[Policy canonicalization]
+\label{def:canon}
+A transformation policy $P$ fixes three deterministic serialization functions:
+\[
+\CanonContent_P(r),\quad \CanonWitness_P(r),\quad \CanonEvent_P(\epsilon).
+\]
+$\CanonContent_P$ serializes the content payload after policy-approved normalization. $\CanonWitness_P$ serializes the authoritative witness fields: source label, scalar valuation, credibility-log head, context identifier and policy hash, direct contributors, provenance closure, operation kind, and the policy hashes under which those fields were inscribed. $\CanonEvent_P$ serializes a transformation event, including policy hash, canonicalization version, implementation identifier, event time, content hashes, witness delta, authority identifier, and key identifier.
+\end{definition}
+
+\begin{definition}[Verified losslessness]
+\label{def:lossless}
+A transformation from $r_{\mathrm{pre}}$ to $r_{\mathrm{post}}$ is verified-lossless under $P$ iff
+\[
+\Hash(\CanonContent_P(r_{\mathrm{pre}}))=\Hash(\CanonContent_P(r_{\mathrm{post}}))
+\]
+and
+\[
+\Hash(\CanonWitness_P(r_{\mathrm{pre}}))=\Hash(\CanonWitness_P(r_{\mathrm{post}})).
+\]
+The equality is byte equality over the policy-canonical serialization. If a deployment wants structural or replay-equivalent normalization, that normalization must be encoded inside $\CanonContent_P$ and $\CanonWitness_P$ and pinned by the policy hash. Thus a schema migration can be lossless only relative to an auditable canonicalization rule, not by informal semantic judgment.
+\end{definition}
 
 \section{Witness Delta}
 \label{sec:witness-delta}
 
 \begin{definition}[Witness component]
 \label{def:witness-component}
-For this paper, a witness component is one auditable field needed to replay a record's authority: content hash, source label, scalar valuation, credibility-log head, context identifier and policy hash, direct contributors, provenance closure, operation kind, and the policy hashes under which those fields were inscribed.
+For this paper, a witness component is one auditable field needed to replay a record's authority: canonical content hash, source label, scalar valuation, credibility-log head, context identifier and policy hash, direct contributors, provenance closure, operation kind, transform implementation identifier, and the policy hashes under which those fields were inscribed.
 \end{definition}
 
 \begin{definition}[Witness delta]
 \label{def:witness-delta}
-A witness delta $\Delta$ for a transformation event maps each required witness component $c$ to one of four statuses:
+A witness delta $\Delta$ for a transformation event maps each component $c\in\Required_P(k)$ to one of four statuses:
 \[
 \Delta(c)\in\{\mathrm{verified},\mathrm{changed},\mathrm{dropped},\mathrm{unverified}\}.
 \]
 The status \emph{verified} means the post-transform component matches or replays against the registered witness. The status \emph{changed} means the component was intentionally recomputed by the transformation. The statuses \emph{dropped} and \emph{unverified} mean the component may not be used as authoritative evidence, though it may be retained as annotation.
 \end{definition}
 
+\begin{definition}[Required components and component replay]
+\label{def:required-verifies}
+For a policy $P$ and transformation kind $k$, $\Required_P(k)$ is the set of witness components that must be accounted for by $\Delta$. The set always contains the canonical content hash, pre-record identifier, source label, scalar valuation, context-policy hash, direct-contributor/provenance witness, transformation kind, policy hash, canonicalization version, implementation identifier, and signing authority. A component replay predicate
+\[
+\Verifies_P(c,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)
+\]
+holds only when the component's post-transform value matches the policy-canonical pre-transform value or replays from the signed event and local registry. For changed components, $P$ also fixes a set $\mathrm{ChangedOK}_P(k)$ and a recomputation predicate $\mathrm{Recomputes}_P(c,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$.
+\end{definition}
+
+\begin{definition}[Binding and authoritative fields]
+\label{def:binding-authority}
+$\Binds_P(r_{\mathrm{post}},r_{\mathrm{pre}},\epsilon)$ holds when the event signature verifies under a key valid for event time $t$, the policy hash and canonicalization version resolve, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ equal the hashes of $\CanonContent_P(r_{\mathrm{pre}})$ and $\CanonContent_P(r_{\mathrm{post}})$, and the lineage core $\{\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},k,\pi,\nu\}$ is covered by the signed canonical event. $\Authoritative_P(c,r_{\mathrm{post}})$ holds when component $c$ is used to set a source class, scalar valuation, credibility head, context authority, or provenance closure rather than being stored only in metadata $\mu$.
+\end{definition}
+
+\begin{definition}[Admissible delta]
+\label{def:admissible-delta}
+$\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ holds iff all of the following checks pass:
+\begin{enumerate}[leftmargin=1.4em]
+\item every $c\in\Required_P(k)$ has exactly one status in $\Delta$;
+\item $\Delta(c)=\mathrm{verified}$ implies $\Verifies_P(c,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$;
+\item $\Delta(c)=\mathrm{changed}$ implies $c\in\mathrm{ChangedOK}_P(k)$ and $\mathrm{Recomputes}_P(c,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$;
+\item $\Delta(c)\in\{\mathrm{dropped},\mathrm{unverified}\}$ implies $\neg\Authoritative_P(c,r_{\mathrm{post}})$;
+\item if $k=\texttt{lossless}$, then every required component is verified and Definition~\ref{def:lossless} holds;
+\item if $k\ne\texttt{lossless}$, then $\Binds_P(r_{\mathrm{post}},r_{\mathrm{pre}},\epsilon)$ holds and all lineage-core components required by $P$ are verified or policy-approved changed components.
+\end{enumerate}
+\end{definition}
+
 \begin{definition}[Witness ceiling]
 \label{def:witness-ceiling}
-A transformation policy maps witness-delta patterns to a source ceiling
+A transformation policy maps admissible witness-delta patterns to a source ceiling
 \[
-\gamma(\Delta)\in\Sigma.
+\gamma_P(\Delta,k)\in\Sigma.
 \]
-The ceiling is the highest source class supportable by the surviving verified components. If any component required for verified derivation is dropped or unverified, the default policy sets $\gamma(\Delta)=\fab$ unless a stricter deployment-specific source-uncertain class exists.
+For each $c\in\Required_P(k)$, $P$ fixes a component support ceiling $\omega_P(c,\Delta(c),k)$. Verified components receive their registered support ceiling. Policy-approved changed components receive the recomputation ceiling for $k$. Dropped or unverified components receive $\fab$ unless $P$ defines an even stricter source-uncertain class. The witness ceiling is
+\[
+\gamma_P(\Delta,k)=\meet_{c\in\Required_P(k)} \omega_P(c,\Delta(c),k).
+\]
+Thus $\gamma_P$ is computed from replayed components and policy-pinned ceilings; it is not a free parameter supplied by the transformer.
 \end{definition}
 
 The witness ceiling prevents the laundering error of taking the strongest readable field as authoritative. A partially corrupted witness is not a menu from which the system chooses the best surviving label. It is a meet over verified support. If a credibility scalar remains readable but the content it scored changed, the scalar is not automatically credibility for the transformed content. If a context hash remains readable but the authorization log is gone, the context is annotation. If a provenance string remains readable but the closure cannot replay, it is not authoritative provenance.
@@ -206,27 +282,27 @@ A transformation event is a tuple
 \[
 \epsilon =
 \bigl(t,\mathrm{id}(r_{\mathrm{pre}}),h_{\mathrm{pre}},h_{\mathrm{post}},
-k,\Delta,\beta_k,\zeta_k,A,\sigma\bigr),
+k,\Delta,\pi,\nu,\iota,A,a,\sigma\bigr),
 \]
-where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are canonical content hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\beta_k$ is the source-class operation ceiling for $k$, $\zeta_k\in[0,1]$ is the scalar ceiling for $k$, $A$ is the authorizing transformation authority, and $\sigma$ is an attestation over the canonical serialization of the preceding fields. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}.
+where $t$ is the event time, $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ are policy-canonical content hashes, $k$ is a registered transformation kind, $\Delta$ is the witness delta, $\pi$ is the transformation-policy hash, $\nu$ is the canonicalization version, $\iota$ is the transform implementation identifier and version, $A$ is the authorizing transformation authority, $a$ is the signing-key identifier, and $\sigma$ is an attestation over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$. The authority attests to the canonical event fields and witness delta; it does not attest semantic faithfulness unless $P$ registers a separate faithfulness predicate. The provenance-event framing follows the PROV practice of relating entities, activities, and agents, while the signature/attestation role follows the standard use of digital signatures to verify data integrity and signatory identity \cite{MoreauMissier2013,NISTFIPS1865}. The security argument assumes signatures secure against adaptive chosen-message forgery in the standard sense \cite{GoldwasserMicaliRivest1988}.
 \end{definition}
 
-The registered kind enumeration includes \texttt{lossless}, \texttt{summarization}, \texttt{lossy\_compression}, \texttt{embedding}, \texttt{schema\_migration}, \texttt{deduplication}, and \texttt{export}. A deployment may register more kinds, but each kind must fix a class ceiling $\beta_k$ and scalar ceiling $\zeta_k$ in the transformation-policy registry.
+The single-input core kind enumeration includes \texttt{lossless}, \texttt{summarization}, \texttt{lossy\_compression}, \texttt{embedding\_artifact}, \texttt{schema\_migration}, and \texttt{export}. A deployment may register more kinds, but each kind must fix a class ceiling $\beta_P(k)$ and scalar ceiling $\zeta_P(k)$ in the transformation-policy snapshot. Many-to-one deduplication is discussed below as an extension, not as part of the core soundness theorem.
 
 \subsection{Transformation policy}
 
 \begin{definition}[Transformation policy]
 \label{def:policy}
-A transformation policy fixes the registered kind enumeration, the source-class order, scalar intervals, the operation ceilings $\beta_k$, scalar ceilings $\zeta_k$, the witness ceiling $\gamma(\Delta)$, and an attestation-key registry. Its content hash is registered in the local policy registry.
+A transformation policy $P$ fixes the registered kind enumeration, the source-class order, scalar intervals, canonicalization functions, operation ceilings $\beta_P(k)$, scalar ceilings $\zeta_P(k)$, changed-component rules, the witness ceiling $\gamma_P(\Delta,k)$, implementation registry, and attestation-key registry. Its content hash $\pi=\Hash(P)$ is registered in the local policy registry. Registry resolution is deterministic: replay resolves $\beta_P$, $\zeta_P$, $\gamma_P$, $\CanonContent_P$, $\CanonWitness_P$, and $\CanonEvent_P$ from $\pi$ and $\nu$. If an event carries cached ceiling fields, they are advisory only and must equal the resolved registry values. If the policy snapshot, canonicalization version, implementation version, or key-validity interval cannot be resolved, replay rejects or quarantines the record rather than trusting the event text.
 \end{definition}
 
 \subsection{Transform}
 
 \begin{definition}[Transform]
 \label{def:transform}
-The operation $\Transform(r_{\mathrm{pre}},\epsilon)$ produces a post-transform record $r_{\mathrm{post}}$ or rejects the event.
+The operation $\Transform_P(r_{\mathrm{pre}},\epsilon)$ produces a post-transform record $r_{\mathrm{post}}$ or rejects the event. Admission first resolves $P$ from $\pi$, verifies $\sigma$ under key $a$ valid for event time $t$, verifies $\iota$ against the implementation registry, recomputes $h_{\mathrm{pre}}$ and $h_{\mathrm{post}}$ from $\CanonContent_P$, and checks $\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$.
 
-If $k=\texttt{lossless}$, admission requires $h_{\mathrm{pre}}=h_{\mathrm{post}}$ and $\Delta(c)=\mathrm{verified}$ for every required witness component. On admission, the transformation is integrity-transparent:
+If $k=\texttt{lossless}$, admission requires Definition~\ref{def:lossless} and $\Delta(c)=\mathrm{verified}$ for every $c\in\Required_P(k)$. On admission, the transformation is integrity-transparent:
 \[
 \Source(r_{\mathrm{post}})=\Source(r_{\mathrm{pre}}),\quad
 \tau(r_{\mathrm{post}})=\tau(r_{\mathrm{pre}}),\quad
@@ -234,17 +310,17 @@ If $k=\texttt{lossless}$, admission requires $h_{\mathrm{pre}}=h_{\mathrm{post}}
 \]
 The record may retain identity if the storage layer supports identity-preserving re-encoding.
 
-If $k\ne\texttt{lossless}$, the transformation is a derivation. Admission requires a valid event attestation, a registered kind, a registered witness delta, and enough verified witness to bind $r_{\mathrm{post}}$ to $r_{\mathrm{pre}}$. The authoritative source class is bounded by
+If $k\ne\texttt{lossless}$, the transformation is a derivation. Admission requires $\Binds_P(r_{\mathrm{post}},r_{\mathrm{pre}},\epsilon)$ and an admissible delta. The authoritative source class is bounded by
 \[
 \Source(r_{\mathrm{post}})
 \;\preceq\;
-\meet\bigl(\Source(r_{\mathrm{pre}}),\beta_k,\gamma(\Delta)\bigr).
+\meet\bigl(\Source(r_{\mathrm{pre}}),\beta_P(k),\gamma_P(\Delta,k)\bigr).
 \]
 The scalar is re-clipped by
 \[
 \tau(r_{\mathrm{post}})
 \;\le\;
-\min\bigl(\tau(r_{\mathrm{pre}}),\zeta_k,u_{\Source(r_{\mathrm{post}})}\bigr).
+\min\bigl(\tau(r_{\mathrm{pre}}),\zeta_P(k),u_{\Source(r_{\mathrm{post}})}\bigr).
 \]
 The provenance closure is extended:
 \[
@@ -255,17 +331,20 @@ The provenance closure is extended:
 Credibility carries unchanged only if the credibility head remains verified for the transformed content under the registered credibility policy; otherwise the transformed record records the old credibility as non-authoritative annotation and inscribes $\chi(r_{\mathrm{post}})\le\chi^{\mathrm{fb}}_k$, a transformation-policy fallback ceiling.
 \end{definition}
 
+\paragraph{Lineage, authority, and semantic fidelity.}
+$\Transform_P$ establishes two things: lineage integrity and authority non-amplification. It does not establish semantic fidelity. A bad summary can be a valid low-authority derived record if the event honestly records how it was produced and the resulting authority is bounded. Conversely, a faithful summary still cannot retain a higher source class than the transform ceiling permits. Semantic-faithfulness checks may be added as model- or task-level validators, but their scores are credibility annotations unless a separate policy explicitly admits them; they cannot promote source authority.
+
 \paragraph{Embeddings.}
-The default policy treats an embedding as an index, not as the authoritative memory record, matching the information-retrieval use of vector representations for scoring and retrieval \cite{SaltonWongYang1975,ManningRaghavanSchutze2008}. If the original record remains available and the embedding only points to it, no source re-inscription occurs. If the embedding becomes the only surviving representation, it is a lossy derived artifact and must be inscribed under $\Transform$.
+The default policy treats an embedding as an index artifact, not as an authoritative content record, matching the information-retrieval use of vector representations for scoring and retrieval \cite{SaltonWongYang1975,ManningRaghavanSchutze2008}. If the original record remains available and the embedding only points to it, no source re-inscription occurs. If the embedding becomes the only surviving representation, the artifact is not admitted as an authoritative memory record by the core rule. A deployment that wants vector-only memories must register a separate \texttt{embedding\_artifact} kind with explicit content semantics, component requirements, and a low transform ceiling.
 
 \paragraph{Deduplication.}
-Deduplication is a many-to-one transformation in the integrity model, corresponding to record-linkage cases in which multiple records are judged to refer to the same underlying person, object, or event \cite{FellegiSunter1969}. For two contributors $r_1,r_2$, the source bound generalizes to
+Deduplication is a many-to-one transformation in the integrity model, corresponding to record-linkage cases in which multiple records are judged to refer to the same underlying person, object, or event \cite{FellegiSunter1969}. The core rule above is single-input. A future $\TransformMany_P(\{r_i\},\epsilon)$ must use contributor-indexed witness deltas, provenance-union checks, and a conflict policy for mismatched content. The conservative source bound for two contributors would be
 \[
 \Source(r_{\mathrm{post}})
 \preceq
-\meet\bigl(\Source(r_1),\Source(r_2),\beta_{\mathrm{dedup}},\gamma(\Delta)\bigr),
+\meet\bigl(\Source(r_1),\Source(r_2),\beta_P(\texttt{dedup}),\gamma_P(\Delta,\texttt{dedup})\bigr),
 \]
-with scalar bounded by the minimum of the contributors and the deduplication scalar ceiling. This draft states the rule but leaves a full many-to-one fixture to future work.
+with scalar bounded by the minimum of the contributors and the deduplication scalar ceiling. This draft states that conservative bound but leaves full many-to-one semantics and fixtures to future work.
 
 \section{Threat Models}
 \label{sec:threats}
@@ -276,7 +355,7 @@ The following threats are specification examples, not observed incidents in the 
 \label{th:summary}
 A system summarizes an external record and stores the summary at $\ext$ because the original was external.
 
-\emph{Audit observation.} The event is lossy. Definition~\ref{def:transform} applies the transformation ceiling $\beta_{\mathrm{summarization}}$, so the summary cannot exceed $\meet(\ext,\beta_{\mathrm{summarization}},\gamma(\Delta))$.
+\emph{Audit observation.} The event is lossy. Definition~\ref{def:transform} applies the policy-pinned transformation ceiling $\beta_P(\texttt{summarization})$, so the summary cannot exceed $\meet(\ext,\beta_P(\texttt{summarization}),\gamma_P(\Delta,\texttt{summarization}))$.
 \end{threat}
 
 \begin{threat}[False lossless claim]
@@ -290,7 +369,7 @@ A content-changing transformation claims kind \texttt{lossless} to avoid downgra
 \label{th:metadata}
 An export drops provenance and policy hashes but keeps a source label string.
 
-\emph{Audit observation.} The readable label is not authoritative because the required witness components are dropped. The witness ceiling $\gamma(\Delta)$ forces quarantine or source-uncertain inscription.
+\emph{Audit observation.} The readable label is not authoritative because the required witness components are dropped. The witness ceiling $\gamma_P(\Delta,k)$ forces quarantine or source-uncertain inscription.
 \end{threat}
 
 \begin{threat}[Best-survivor promotion]
@@ -312,19 +391,22 @@ A strongly believed original is summarized, and the summary inherits both high c
 
 \begin{definition}[Transformation audit replay]
 \label{def:audit}
-Given a transformed record $r_{\mathrm{post}}$ produced from $r_{\mathrm{pre}}$ under event $\epsilon$, audit replay verifies:
+Given a transformed record $r_{\mathrm{post}}$ produced from $r_{\mathrm{pre}}$ under event $\epsilon$, $\AuditReplay_P(r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ accepts iff all of the following checks pass:
 \begin{enumerate}[leftmargin=1.4em]
-\item the transformation event attestation verifies under the registered authority key;
-\item $k$, $\beta_k$, $\zeta_k$, and $\gamma(\Delta)$ resolve in the transformation-policy registry;
-\item the canonical content hashes match the lossless or lossy branch claimed by $k$;
-\item every witness component marked verified replays against the local policy registry;
+\item the policy hash $\pi$, canonicalization version $\nu$, and implementation identifier $\iota$ resolve to the same snapshot used by $P$;
+\item key $a$ is registered for authority $A$, is valid at event time $t$, and is not revoked in the resolved policy snapshot;
+\item the transformation event attestation verifies over $\CanonEvent_P(\epsilon\setminus\{\sigma\})$;
+\item $k$, $\beta_P(k)$, $\zeta_P(k)$, $\Required_P(k)$, and $\gamma_P(\Delta,k)$ resolve deterministically from $P$;
+\item $h_{\mathrm{pre}}=\Hash(\CanonContent_P(r_{\mathrm{pre}}))$ and $h_{\mathrm{post}}=\Hash(\CanonContent_P(r_{\mathrm{post}}))$;
+\item $\AdmissibleDelta_P(\Delta,k,r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ holds;
 \item every dropped or unverified component is absent from authoritative fields and present only as annotation;
-\item $\Source(r_{\mathrm{post}})\preceq\meet(\Source(r_{\mathrm{pre}}),\beta_k,\gamma(\Delta))$ for lossy kinds;
-\item $\tau(r_{\mathrm{post}})\le\min(\tau(r_{\mathrm{pre}}),\zeta_k,u_{\Source(r_{\mathrm{post}})})$;
+\item for $k=\texttt{lossless}$, Definition~\ref{def:lossless} holds and the authoritative fields match those of $r_{\mathrm{pre}}$;
+\item for $k\ne\texttt{lossless}$, $\Source(r_{\mathrm{post}})\preceq\meet(\Source(r_{\mathrm{pre}}),\beta_P(k),\gamma_P(\Delta,k))$;
+\item $\tau(r_{\mathrm{post}})\le\min(\tau(r_{\mathrm{pre}}),\zeta_P(k),u_{\Source(r_{\mathrm{post}})})$;
 \item credibility is either verified for the transformed content or bounded by the transformation fallback ceiling;
 \item $\Prov(r_{\mathrm{post}})\supseteq\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\}$ for lossy kinds.
 \end{enumerate}
-The record passes transformation audit replay iff all applicable checks pass.
+If any registry snapshot, canonicalization version, implementation identifier, or key state is unavailable, the replay result is reject or quarantine, not accept.
 \end{definition}
 
 \section{Properties}
@@ -332,7 +414,7 @@ The record passes transformation audit replay iff all applicable checks pass.
 
 \begin{specinvariant}[Lossless transparency]
 \label{inv:lossless}
-If $k=\texttt{lossless}$, $h_{\mathrm{pre}}=h_{\mathrm{post}}$, and every required witness component verifies, then $\Transform$ preserves source class, scalar, credibility, context, and provenance authority.
+If $k=\texttt{lossless}$, Definition~\ref{def:lossless} holds, and every required witness component verifies, then $\Transform_P$ preserves source class, scalar, credibility, context, and provenance authority.
 \end{specinvariant}
 
 \begin{specinvariant}[Lossy is derivation]
@@ -347,7 +429,7 @@ Dropped or unverified witness components cannot support authoritative fields. Th
 
 \begin{specinvariant}[Transformation-event integrity]
 \label{inv:event}
-Every lossy transformation event is attested and records transformation kind, content hashes, witness delta, and policy ceilings. Silent transformation is not a verified transformation.
+Every lossy transformation event is attested and records transformation kind, content hashes, witness delta, policy hash, canonicalization version, implementation identifier, authority, and key identifier. Silent transformation is not a verified transformation.
 \end{specinvariant}
 
 \begin{specinvariant}[No laundering by transformation]
@@ -360,13 +442,40 @@ A transformation can never raise source class or scalar valuation. A transformat
 For lossy kinds, $\Prov(r_{\mathrm{post}})\supseteq\Prov(r_{\mathrm{pre}})\cup\{\mathrm{id}(r_{\mathrm{pre}})\}$. A transformation extends lineage; it does not erase it.
 \end{specinvariant}
 
-\begin{proposition}[Transformation non-amplification]
-\label{prop:nonamp}
-Under the trusted computing base of Definition~\ref{def:policy}, any record admitted by $\Transform$ satisfies the source and scalar bounds of Definition~\ref{def:transform}.
+\begin{proposition}[Transform soundness]
+\label{prop:transform-soundness}
+Under a resolved policy snapshot $P$, any record emitted by $\Transform_P$ satisfies lossless transparency for $k=\texttt{lossless}$ or, for $k\ne\texttt{lossless}$, the source, scalar, credibility, context, and provenance bounds of Definition~\ref{def:transform}.
 \end{proposition}
 
 \begin{proof}
-The lossless branch admits only records whose content hash and every witness component verify, so the authoritative fields are the original authoritative fields. The lossy branch computes the source bound by an explicit meet over $\Source(r_{\mathrm{pre}})$, $\beta_k$, and $\gamma(\Delta)$, then assigns $\Source(r_{\mathrm{post}})$ at-or-below that meet. The scalar bound is the minimum of the pre-transform scalar, the transformation scalar ceiling, and the upper endpoint of the post-source interval. These are exactly the bounds stated in Definition~\ref{def:transform}.
+The lossless branch admits only records satisfying Definition~\ref{def:lossless} and $\AdmissibleDelta_P$, so the authoritative fields replay to the original authoritative fields. The lossy branch requires $\Binds_P$ and $\AdmissibleDelta_P$, computes the source bound by an explicit meet over $\Source(r_{\mathrm{pre}})$, $\beta_P(k)$, and $\gamma_P(\Delta,k)$, then assigns $\Source(r_{\mathrm{post}})$ at-or-below that meet. The scalar bound is the minimum of the pre-transform scalar, the transformation scalar ceiling, and the upper endpoint of the post-source interval. Credibility, context, and provenance are admitted only through the corresponding replay checks.
+\end{proof}
+
+\begin{proposition}[Audit replay soundness]
+\label{prop:audit-soundness}
+If $\AuditReplay_P(r_{\mathrm{pre}},r_{\mathrm{post}},\epsilon)$ accepts, then no authoritative field of $r_{\mathrm{post}}$ depends on a dropped or unverified witness component.
+\end{proposition}
+
+\begin{proof}
+Audit replay checks $\AdmissibleDelta_P$, which requires every dropped or unverified component to be non-authoritative. Replay then separately checks that every dropped or unverified component is absent from authoritative fields and present only as annotation. Therefore an accepted record cannot use such a component to support source class, scalar valuation, credibility head, context authority, or provenance closure.
+\end{proof}
+
+\begin{proposition}[Tamper rejection]
+\label{prop:tamper}
+Assuming the event signature cannot be forged and the policy hash resolves to an immutable policy snapshot, any modification to $k$, $\Delta$, $\pi$, $\nu$, $\iota$, $h_{\mathrm{pre}}$, $h_{\mathrm{post}}$, authority/key identifiers, or authoritative post-record fields is rejected or quarantined by $\AuditReplay_P$ unless the modified event is re-signed by an authorized key and still satisfies Definition~\ref{def:audit}.
+\end{proposition}
+
+\begin{proof}
+Changes to signed event fields invalidate $\sigma$ unless an authorized signer creates a new event. Changes to policy, canonicalization, implementation, or key identifiers fail deterministic registry resolution if they do not match the pinned snapshot. Changes to content hashes fail the canonical-hash recomputation check. Changes to authoritative record fields fail either the admissible-delta replay checks or the source/scalar/credibility/context/provenance bounds.
+\end{proof}
+
+\begin{proposition}[No silent re-encoding]
+\label{prop:no-silent}
+If $\Hash(\CanonContent_P(r_{\mathrm{pre}}))\ne\Hash(\CanonContent_P(r_{\mathrm{post}}))$ and no valid transformation event $\epsilon$ exists, then $r_{\mathrm{post}}$ cannot be admitted as a verified transformation output under $P$.
+\end{proposition}
+
+\begin{proof}
+The lossless branch requires equal canonical content hashes. The lossy branch requires a valid event signature, binding predicate, and admissible delta. With unequal hashes and no valid event, neither branch can satisfy Definition~\ref{def:transform} or Definition~\ref{def:audit}.
 \end{proof}
 
 \section{Worked Examples}
@@ -375,14 +484,14 @@ The lossless branch admits only records whose content hash and every witness com
 The examples below are illustrative calculations under the proposed rule. They are not experimental results.
 
 \paragraph{Summarization.}
-An external observation $r_0$ has $\Source(r_0)=\ext$, $\tau(r_0)=0.95$, and $\chi(r_0)=0.82$. A system summarizes it into a shorter memory $r_1$. The transformation kind is \texttt{summarization}, with $\beta_{\mathrm{sum}}=\infer$ and $\zeta_{\mathrm{sum}}=0.60$. The content hash changes, while provenance and source witness verify. The source bound is
+An external observation $r_0$ has $\Source(r_0)=\ext$, $\tau(r_0)=0.95$, and $\chi(r_0)=0.82$. A system summarizes it into a shorter memory $r_1$. The transformation kind is \texttt{summarization}, with $\beta_P(\texttt{summarization})=\infer$ and $\zeta_P(\texttt{summarization})=0.60$. The content hash changes, while provenance and source witness verify. The source bound is
 \[
-\meet(\ext,\infer,\gamma(\Delta))=\infer,
+\meet(\ext,\infer,\gamma_P(\Delta,\texttt{summarization}))=\infer,
 \]
 and the scalar is clipped to at most $0.60$. The summary remains useful, but it routes as an inference derived from an external record, not as a direct external observation.
 
 \paragraph{Embedding as index.}
-The same record is embedded for retrieval. If the embedding is stored only as an index pointing back to $r_0$, no memory re-inscription occurs. If the embedding becomes the only surviving object, it is not the original memory; it is a lossy derived artifact. Under the default policy it cannot inherit $\ext$.
+The same record is embedded for retrieval. If the embedding is stored only as an index pointing back to $r_0$, no memory re-inscription occurs. If the embedding becomes the only surviving object, it is not the original memory and is not admitted as an authoritative content record by the default policy. A deployment may register a separate \texttt{embedding\_artifact} kind, but that artifact cannot inherit $\ext$ without a policy-specific witness and ceiling.
 
 \paragraph{Metadata-dropping export.}
 A JSON export keeps content and a field named \texttt{source\_label} but drops provenance closure and policy hashes. The source string is readable but unverifiable. The result is not a verified transformation output. It is rejected or retained as source-uncertain content.
@@ -517,6 +626,12 @@ National Institute of Standards and Technology.
 \newblock Digital Signature Standard (DSS).
 \newblock Federal Information Processing Standards Publication 186-5, 2023.
 \newblock \texttt{doi:10.6028/NIST.FIPS.186-5}.
+
+\bibitem{GoldwasserMicaliRivest1988}
+S.~Goldwasser, S.~Micali, and R.~L.~Rivest.
+\newblock A digital signature scheme secure against adaptive chosen-message attacks.
+\newblock \emph{SIAM Journal on Computing}, 17(2):281--308, 1988.
+\newblock \texttt{doi:10.1137/0217017}.
 
 \bibitem{JohnsonHashtroudiLindsay1993}
 M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.
