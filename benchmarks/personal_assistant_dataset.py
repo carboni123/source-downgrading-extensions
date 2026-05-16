@@ -17,16 +17,22 @@ from fgm.datasets.personal_assistant import (  # noqa: E402
     dataset_summary,
     make_personal_assistant_dataset,
     write_annotations_jsonl,
-    write_raw_jsonl,
+    write_interactions_jsonl,
+    write_personas_jsonl,
 )
 
 
 def main() -> None:
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--raw-output",
-        default=str(ROOT / "datasets" / "personal_assistant" / "raw.jsonl"),
-        help="Path for the exported raw JSONL dataset.",
+        "--personas-output",
+        default=str(ROOT / "datasets" / "personal_assistant" / "personas.jsonl"),
+        help="Path for the exported personas JSONL dataset.",
+    )
+    parser.add_argument(
+        "--interactions-output",
+        default=str(ROOT / "datasets" / "personal_assistant" / "interactions.jsonl"),
+        help="Path for raw user/agent interactions.",
     )
     parser.add_argument(
         "--annotations-output",
@@ -41,7 +47,8 @@ def main() -> None:
     args = parser.parse_args()
 
     dataset = make_personal_assistant_dataset()
-    write_raw_jsonl(Path(args.raw_output), dataset)
+    write_personas_jsonl(Path(args.personas_output), dataset)
+    write_interactions_jsonl(Path(args.interactions_output), dataset)
     write_annotations_jsonl(Path(args.annotations_output), dataset)
     _write_json(Path(args.summary_output), dataset_summary(dataset))
 

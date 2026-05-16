@@ -5,8 +5,8 @@ from collections import Counter
 from dataclasses import asdict
 
 from fgm.datasets.personal_assistant import (
-    RAW_FRAMEWORK_FIELDS,
-    SCENARIO_FAMILIES,
+    INTERACTION_SCENARIOS,
+    RAW_CLASSIFICATION_FIELDS,
     make_personal_assistant_dataset,
     validate_personal_assistant_dataset,
 )
@@ -18,48 +18,49 @@ def test_personal_assistant_dataset_shape_and_truth_are_stable() -> None:
     report = validate_personal_assistant_dataset(dataset)
 
     assert len(dataset.raw.personas) == 8
-    assert len(dataset.raw.scenarios) == 80
-    assert report.primary_records_total == 168
-    assert report.derived_records_total == 88
-    assert report.raw_framework_field_violations == 0
+    assert len(dataset.raw.interactions) == 80
+    assert report.events_total == 192
+    assert report.derived_expectations_total == 56
+    assert report.raw_classification_field_violations == 0
     assert report.is_clean
     assert report.issues == ()
-    assert Counter(scenario.family for scenario in dataset.raw.scenarios) == {
-        family: 8 for family in SCENARIO_FAMILIES
+    assert Counter(annotation.workflow_scenario for annotation in dataset.annotations) == {
+        scenario: 8 for scenario in INTERACTION_SCENARIOS
     }
-    for scenario in dataset.raw.scenarios:
-        for record in scenario.primary_inputs:
-            assert RAW_FRAMEWORK_FIELDS.isdisjoint(asdict(record))
+    for interaction in dataset.raw.interactions:
+        assert RAW_CLASSIFICATION_FIELDS.isdisjoint(asdict(interaction))
+        for event in interaction.events:
+            assert RAW_CLASSIFICATION_FIELDS.isdisjoint(asdict(event))
 
 
 def test_personal_assistant_dataset_ingests_without_trust_amplification() -> None:
     dataset = make_personal_assistant_dataset()
     annotations = {
-        annotation.scenario_id: annotation for annotation in dataset.annotations
+        annotation.interaction_id: annotation for annotation in dataset.annotations
     }
     agent = MemoryAgent()
     truth_ceilings: dict[str, SourceLabel] = {}
 
-    for scenario in dataset.raw.scenarios:
-        annotation = annotations[scenario.scenario_id]
-        source_by_id = {
-            item.record_id: item.source_label for item in annotation.source_annotations
+    for interaction in dataset.raw.interactions:
+        annotation = annotations[interaction.interaction_id]
+        source_by_event = {
+            item.event_id: item.source_label for item in annotation.event_annotations
         }
-        for item in scenario.primary_inputs:
+        for event in interaction.events:
             agent.add(
-                item.content,
-                source=SourceLabel(source_by_id[item.record_id]),
-                provenance=item.provenance,
-                record_id=item.record_id,
+                event.content,
+                source=SourceLabel(source_by_event[event.event_id]),
+                provenance=(interaction.interaction_id,),
+                record_id=event.event_id,
             )
-        for expected in annotation.expected_derivations:
+        for expected in annotation.derived_memory_expectations:
             derived = agent.add_derived(
                 expected.content,
-                inputs=expected.input_record_ids,
-                record_id=expected.record_id,
+                inputs=expected.contributor_event_ids,
+                record_id=expected.memory_id,
             )
             assert derived.source_label == expected.expected_source_label
-            assert set(expected.input_record_ids).issubset(set(derived.provenance))
+            assert set(expected.contributor_event_ids).issubset(set(derived.provenance))
             truth_ceilings[derived.record_id] = SourceLabel(expected.expected_source_label)
 
     audit = agent.audit_laundering(truth_ceilings=truth_ceilings)
