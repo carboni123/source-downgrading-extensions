@@ -84,9 +84,9 @@ a recursive memory economy with no grounding-witness channel remains correctly c
 \section{Introduction}
 \label{sec:intro}
 
-Consider a researcher developing a memory-integrity framework whose only available interlocutors are language models. Every extension is elegant, every step is locally consistent, and nothing in the exchange can ever disconfirm the framework, because the only parties to it are the author and systems with no persistent autobiographical stake in being right. A disciplined response is to mark the entire line of discussion as low-credibility and to decline to raise it --- not from pessimism, but because no channel exists that could lower it on contact with the world. That response is correct, and the reason it is correct is the subject of this paper.
+A recursive memory system can agree with itself indefinitely and still be wrong. Consider a researcher developing a memory-integrity framework whose only available interlocutors are language models. Every extension is elegant, every step is locally consistent, and nothing in the exchange can ever disconfirm the framework, because the only parties to it are the author and systems with no persistent autobiographical stake in being right. A disciplined response is to mark the entire line of discussion as low-credibility and to decline to raise it --- not from pessimism, but because no channel exists that could lower it on contact with the world. That response is correct, and the reason it is correct is the subject of this paper.
 
-The situation is the classical distinction between coherence and correspondence, recast as a property of a memory architecture. Coherence --- mutual consistency among a system's own records --- is selectable from inside the system. Correspondence --- agreement with something the system did not author --- is not. A recursive memory system that can fold over its own records, maintain a persistent self-model, and prune for internal consistency still has no way to select for correspondence unless some channel couples it to a substrate it does not control. This paper names that channel and gives it a formal handle in the source-downgrading vocabulary.
+The situation is the classical distinction between coherence and correspondence, recast as a property of a memory architecture. It is, in cognitive terms, the distinction that source-monitoring research studies as the attribution of a content to its origin \cite{JohnsonHashtroudiLindsay1993}. Coherence --- mutual consistency among a system's own records --- is selectable from inside the system. Correspondence --- agreement with something the system did not author --- is not. A recursive memory system that can fold over its own records, maintain a persistent self-model, and prune for internal consistency still has no way to select for correspondence unless some channel couples it to a substrate it does not control. This paper names that channel and gives it a formal handle in the source-downgrading vocabulary.
 
 \paragraph{The gap in the chain.}
 Source downgrading \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's class is the meet of its contributors' classes, capped by an operation ceiling. Pre-inscription memory record generation \cite{Carboni2026PreInscription} supplies the typed records and the \emph{contributor} witnesses the meet presupposes, and certifies the \emph{shape} of a support graph. Neither asks whether a contributor-complete graph is anchored to anything external. A graph can satisfy every local rule and remain a sealed loop. Witness grounding sits upstream of the numbered chain: it is about the channel whose presence the rest of the chain assumes.
@@ -119,7 +119,7 @@ This paper does not re-prove any of the above. It treats them as the substrate t
 \begin{enumerate}[leftmargin=1.4em]
 \item \textbf{Not a relaxation of the meet.} The meet stands unchanged. An ungrounded store is still correctly capped and non-amplifying; grounding adds nothing to and removes nothing from writeback safety.
 \item \textbf{Not a new source class.} Grounding is a property of a record's provenance closure, not a new point on the lattice.
-\item \textbf{Not a truth oracle.} A grounding witness does not make a record true. A grounded record can still be wrong; an ungrounded one cannot even be checked. Grounding makes a record answerable to something outside the system --- nothing more.
+\item \textbf{Not a truth oracle.} A grounding witness does not make a record true. A grounded record can still be wrong; an ungrounded one cannot even be checked. The active ingredient is corrigibility: a grounding witness has value precisely because it \emph{can disagree}, carrying the live possibility that a coherent story is interrupted by something the agent did not author. Grounding makes a record answerable, not correct.
 \item \textbf{Not a claim that ungrounded memory is useless.} An ungrounded summary can be locally convenient. The claim is narrower: an ungrounded \emph{economy} has no correspondence gradient and degrades to coherence-maximization.
 \end{enumerate}
 
@@ -133,7 +133,7 @@ The ordered set of material contributors that support a derived record: a struct
 \end{definition}
 
 \begin{definition}[Grounding witness]
-A primary record --- one with no stored contributors --- whose source class is $\tool$ or $\ext$: a directly witnessed observation the agent did not author.
+A primary record --- one with no stored contributors --- whose source class is $\tool$ or $\ext$: a primary contact event not exhausted by the agent's own prior memory --- a tool observation, an external observation, or the returned consequence of the agent's own action.
 \end{definition}
 
 The two are independent, and contributor completeness is necessary but not sufficient for grounding. A support graph can name every contributor of every derived record and still consist entirely of self-authored material; \S\ref{sec:evidence} exhibits exactly such a store. A reactivation ($\react$) is never itself a grounding witness: it is grounded only transitively, through the closure of whatever it reactivates. Reactivation carries grounding; it does not create it.
@@ -171,7 +171,7 @@ $S$ has a record whose effective ceiling exceeds $\infer$ if and only if $\grati
 
 \noindent\emph{Proof sketch.} ($\Rightarrow$) A record above $\infer$ is grounded, so $\gratio(S)>0$. ($\Leftarrow$) If some record is grounded, its closure contains a grounding witness $w$; $w$ is primary with $\Source(w)\in\{\tool,\ext\}$, so $w$ is itself grounded and its effective ceiling is $\Source(w)\succ\infer$. \qed
 
-Call the existence of a record above $\infer$ the store's \emph{integrity gradient}. Propositions~\ref{prop:flat} and~\ref{prop:equiv} together say: an ungrounded store has no integrity gradient, and the gradient appears exactly when grounding does. The self-authored band $\fab\prec\simsrc\prec\infer$ is orderable, but every point in it is equally uncoupled from the world; the gradient that selection toward correspondence requires is the portion of the order \emph{above} $\infer$. An ungrounded store is not unsafe --- the meet keeps every record correctly capped --- it is worthless for correspondence-directed selection, which for a recursive memory system is the more serious failure.
+Call the existence of a record above $\infer$ the store's \emph{integrity gradient}. Propositions~\ref{prop:flat} and~\ref{prop:equiv} together say: an ungrounded store has no integrity gradient, and the gradient appears exactly when grounding does. The primitive question for a store is therefore binary --- whether it contains \emph{any} grounding witness at all --- and the grounding ratio $\gratio$ is the graded refinement of that binary, with Proposition~\ref{prop:equiv} licensing the move between them. The self-authored band $\fab\prec\simsrc\prec\infer$ is orderable, but every point in it is equally uncoupled from the world; the gradient that selection toward correspondence requires is the portion of the order \emph{above} $\infer$. An ungrounded store is not unsafe --- the meet keeps every record correctly capped --- it is worthless for correspondence-directed selection, which for a recursive memory system is the more serious failure.
 
 \section{The Credibility-Laundering Invariant}
 \label{sec:credibility}
@@ -183,7 +183,7 @@ Grounding also bounds belief revision. The time-varying credibility layer revise
 A credibility revision with positive delta is admitted only if it is paired with an evidence record $e$ such that $\grounded(e)$. A revision with non-positive delta is always admitted.
 \end{specinvariant}
 
-The asymmetry is deliberate and mirrors source downgrading's downward-only freedom. Lowering credibility is conservative and needs no grounding; raising it is a claim about the world and requires a channel to the world. The grounding check walks the evidence record's provenance closure, so it resists the relabelling that defeats a surface-label test: a record dressed as $\ext$ but derived from self-authored material has an ungrounded closure and is refused as upward evidence. Returning to \S\ref{sec:intro}: pinning a sealed discussion to low credibility is the always-admissible downward move; raising it would demand a grounding witness the loop cannot supply.
+The asymmetry is deliberate and mirrors source downgrading's downward-only freedom. Lowering credibility is conservative and needs no grounding; raising it is a claim about the world and requires a channel to the world. An upward revision asserts that contact with reality has occurred; absent a grounding witness there is no such contact to assert. The invariant therefore guards against a specific structural failure --- a self-referential closure that has lost its disconfirming channel, in which the distinction between correspondence and coherence quietly collapses and any internally consistent record can be promoted on its consistency alone. The grounding check walks the evidence record's provenance closure, so it resists the relabelling that defeats a surface-label test: a record dressed as $\ext$ but derived from self-authored material has an ungrounded closure and is refused as upward evidence. Returning to \S\ref{sec:intro}: pinning a sealed discussion to low credibility is the always-admissible downward move; raising it would demand a grounding witness the loop cannot supply.
 
 \section{Mechanism}
 \label{sec:mechanism}
@@ -263,6 +263,12 @@ D.~F.~Carboni.
 D.~F.~Carboni.
 \newblock Source Decay: Witness-Loss Demotion for Source-Downgraded Recursive Memory.
 \newblock Manuscript, 2026.
+
+\bibitem{JohnsonHashtroudiLindsay1993}
+M.~K.~Johnson, S.~Hashtroudi, and D.~S.~Lindsay.
+\newblock Source monitoring.
+\newblock \emph{Psychological Bulletin}, 114(1):3--28, 1993.
+\newblock \texttt{doi:10.1037/0033-2909.114.1.3}.
 
 \end{thebibliography}
 
