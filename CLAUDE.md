@@ -141,7 +141,7 @@ contributor witnesses.
      boundary condition is stated as an explicit assumption in the manuscript
      and accounted for in the Witness Grounding note below.
 
-**Upstream research note (not yet a paper):** Witness Grounding generalizes the
+**Upstream paper (promoted from a research note):** Witness Grounding generalizes the
 Pre-Inscription contributor-witness rule into a claim about the whole memory
 economy: without a grounding-witness channel — a primary record from a source
 the agent did not author — memory selection still runs but optimizes internal
@@ -149,10 +149,11 @@ coherence in place of correspondence, converging on self-consistent
 confabulation. Grounding witnesses are what create the integrity gradient any
 memory-selection step needs. It is the upstream account of the grounding-witness
 boundary condition now stated as an assumption in the Pre-Inscription manuscript.
-   - Research note: `references/Witness_Grounding_future_work.md`.
-   - Status: research note only — not promoted to a draft. Whether it becomes a
-     standalone chain paper or folds into the eventual SIMReC synthesis is an
-     open question recorded in the note.
+   - Research note: `references/Witness_Grounding_future_work.md` (cited origin).
+   - Status: promoted to a manuscript draft on explicit request.
+   - Code module: `src/fgm/extensions/witness_grounding.py`.
+   - Manuscript: `papers/Witness_Grounding_draft.tex` (`_draft` suffix; a final
+     polishing pass is still expected before reclassification to `_pre`).
    - Caution: the note carries a deliberately bracketed consciousness conjecture.
      Keep it at conjecture status — necessary-condition framing only, never an
      empirical, proven, or "SIMReC + witnesses = consciousness" claim.

@@ -1,0 +1,67 @@
+{
+  "all_pass": true,
+  "deterministic": {
+    "cases_run": 6,
+    "gradient_mismatches": 0,
+    "grounding_mismatches": 0,
+    "laundering_mismatches": 0,
+    "meet_violations": 0,
+    "pass": true
+  },
+  "multiseed": {
+    "n_seeds": 20,
+    "pass": true,
+    "seeds": [
+      0,
+      1,
+      2,
+      3,
+      4,
+      5,
+      6,
+      7,
+      8,
+      9,
+      10,
+      11,
+      12,
+      13,
+      14,
+      15,
+      16,
+      17,
+      18,
+      19
+    ],
+    "total_violations": 0
+  },
+  "mutation": {
+    "mutations": [
+      {
+        "caught": true,
+        "name": "witness_ignores_primary_check"
+      },
+      {
+        "caught": true,
+        "name": "guard_admits_ungrounded_upward"
+      },
+      {
+        "caught": true,
+        "name": "selection_ignores_grounding"
+      }
+    ],
+    "pass": true,
+    "uncaught": 0
+  },
+  "properties": {
+    "pass": true,
+    "seed": 0,
+    "trials": 200,
+    "violations": {
+      "closure_soundness": 0,
+      "gradient_ratio_equivalence": 0,
+      "ungrounded_capped_at_infer": 0,
+      "witness_monotonicity": 0
+    }
+  }
+}

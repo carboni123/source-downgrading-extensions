@@ -124,6 +124,34 @@ downgrading rather than a fifth chain layer.
 **Test scaffold:** `tests/extensions/test_source_decay.py`
 **Preprint draft:** `papers/Source_Decay_pre.tex`
 
+## E6 — Witness grounding  *(upstream branch; promoted from research note)*
+
+The chain assumes typed records with externally coupled source labels already
+exist. Witness grounding names that assumption and makes it checkable. A record
+is **grounded** when its transitive provenance closure reaches a primary
+grounding witness — a `tool_output` or `external` leaf the agent did not author.
+
+A store with no grounded record is still correctly capped by the meet, but every
+record sits at or below `inference`: it has no integrity **gradient**, so memory
+selection can optimize only coherence, never correspondence. The module also
+guards credibility: an upward credibility revision requires grounded evidence.
+
+**Invariants preserved/added:**
+
+* No change to the lattice or the meet — grounding is a closure predicate.
+* Ungrounded records are capped at `inference`; an integrity gradient exists
+  iff the grounding ratio is positive.
+* No upward credibility revision without grounded evidence; downward revision
+  is always admitted.
+
+Origin: `references/Witness_Grounding_future_work.md`. Promoted to a manuscript
+draft on explicit request; it is upstream of the numbered chain rather than a
+chain layer.
+
+**Module:** `fgm.extensions.witness_grounding`
+**Test scaffold:** `tests/extensions/test_witness_grounding.py`
+**Draft manuscript:** `papers/Witness_Grounding_draft.tex`
+
 ## Acceptance gates (shared)
 
 Every extension lands with:

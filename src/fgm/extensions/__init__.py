@@ -12,6 +12,13 @@ Section *Future Work* of Carboni (2026):
   parallel-branch extension (see ``references/Source_Decay_future_work.md``)
   that governs a second downward-only meet at witness-loss time.
 
+* :mod:`fgm.extensions.witness_grounding` -- upstream grounding predicate; the
+  promoted research-note extension (see
+  ``references/Witness_Grounding_future_work.md``) that classifies a record as
+  grounded when its provenance closure reaches a primary witness, and guards
+  credibility revision against ungrounded evidence. It changes neither the
+  lattice nor the meet.
+
 Each extension preserves the integrity-meet rule of §5 of the paper and
 only enriches -- or, for source decay, downward-demotes -- the valuation
 the meet operates on.

@@ -12,6 +12,7 @@ EXTENSION_MODULES = [
     "fgm.extensions.label_transport",
     "fgm.extensions.source_decay",
     "fgm.extensions.lossy_transformation",
+    "fgm.extensions.witness_grounding",
 ]
 
 

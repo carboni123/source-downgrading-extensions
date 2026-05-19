@@ -1,0 +1,269 @@
+\documentclass[11pt]{article}
+
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage{newtxtext}
+\usepackage[nosymbolsc]{newtxmath}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[protrusion=true,expansion=false]{microtype}
+\usepackage{setspace}
+\usepackage[hidelinks]{hyperref}
+
+\onehalfspacing
+\setlist{noitemsep,topsep=4pt}
+\emergencystretch=2em
+
+\newtheorem{definition}{Definition}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\newtheorem{property}{Property}
+\newtheorem{specinvariant}{Specification Invariant}
+\newtheorem{threat}{Threat Model}
+\newtheorem{remark}{Remark}
+
+\newcommand{\Source}{\mathsf{Source}}
+\newcommand{\Prov}{\mathsf{Prov}}
+\newcommand{\Decay}{\mathsf{Decay}}
+\newcommand{\Intervals}{\mathcal{I}}
+\newcommand{\Log}{\mathcal{L}}
+\newcommand{\DecayLog}{\mathcal{D}}
+\newcommand{\meet}{\operatorname{meet}}
+\newcommand{\ext}{\ensuremath{\mathrm{ext}}}
+\newcommand{\tool}{\ensuremath{\mathrm{tool}}}
+\newcommand{\react}{\ensuremath{\mathrm{react}}}
+\newcommand{\infer}{\ensuremath{\mathrm{infer}}}
+\newcommand{\simsrc}{\ensuremath{\mathrm{sim}}}
+\newcommand{\fab}{\ensuremath{\mathrm{fab}}}
+\newcommand{\derop}{\ensuremath{\mathrm{derived}}}
+\newcommand{\grounded}{\operatorname{grounded}}
+\newcommand{\gratio}{\rho_{\mathrm{g}}}
+
+\title{Witness Grounding:\\
+The Grounding Channel Upstream of Source-Downgraded Recursive Memory}
+\author{Diego Falkowski Carboni\\Tyxter\\\texttt{diego@tyxter.dev}}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\noindent\textbf{Problem.} The source-downgrading chain guarantees that a derived record's source class never exceeds the meet of its contributors, and the pre-inscription layer requires a \emph{contributor} witness for every derived semantic write. But a support graph can be contributor-complete and still never touch the world: a closed loop of inferences citing inferences satisfies every local rule. The chain fixes how labelled records combine; it does not say where the externally coupled labels at the bottom of a derivation come from, or what becomes of a recursive memory economy when that coupling is absent everywhere.
+
+\noindent\textbf{Proposed account.} \emph{Grounding} is a predicate over a record's transitive provenance closure: a record is grounded when its closure reaches a primary \emph{grounding witness} --- a $\tool$ or $\ext$ leaf the agent did not author. This adds no source class and changes no meet. Read dynamically, the foundation order $\fab\prec\simsrc\prec\infer\prec\react\prec\tool\prec\ext$ already encodes the claim: $\infer$ is the ceiling of any purely self-authored support graph. A store with no grounded record has every record capped at $\infer$; with no record above $\infer$ it has no integrity \emph{gradient}, and selection --- a gradient phenomenon --- can then optimize only coherence, never correspondence.
+
+\noindent\textbf{Credibility corollary.} The same channel bounds belief revision. An upward credibility revision is admitted only when it is paired with grounded evidence. This refines the time-varying credibility layer's evidence check, which inspects an evidence record's surface label and is therefore spoofable by relabelling a self-authored record to a witness class.
+
+\noindent\textbf{Scope.} The contribution is the grounding predicate, the flat-gradient result, the credibility-laundering invariant, a single deterministic selection-step demonstration, and executable conformance evidence under \path{src/fgm/extensions/witness_grounding.py}. The central claim is:
+\begin{center}
+\fbox{\parbox{0.92\linewidth}{\centering
+a recursive memory economy with no grounding-witness channel remains correctly capped by the meet, but loses its integrity gradient and can select only for coherence; grounding, not the meet, is what makes correspondence selectable.}}
+\end{center}
+\end{abstract}
+
+\medskip
+\noindent\textbf{Draft status.} This is a \texttt{\_draft} manuscript: a final polishing pass is still expected before reclassification. The empirical envelope is a deterministic six-case fixture, a 20-seed randomized property sweep, and a seeded mutation catalog, regenerated under \path{results/architecture/witness_grounding_summary.json}. The selection-step result is a \emph{single deterministic step}; the convergence-to-confabulation reading is an explicitly bracketed conjecture (Remark~\ref{rem:conjecture}), not a measured result.
+
+\medskip
+\noindent\textbf{Reproducibility artifacts.}
+\begin{itemize}
+\item \path{src/fgm/extensions/witness_grounding.py}
+\item \path{tests/extensions/test_witness_grounding.py}
+\item \path{tests/extensions/test_witness_grounding_properties.py}
+\item \path{tests/extensions/test_witness_grounding_mutation.py}
+\item \path{benchmarks/witness_grounding.py}
+\item \path{results/architecture/witness_grounding_summary.json}
+\end{itemize}
+
+\medskip
+\noindent\textbf{Keywords:} recursive memory, source downgrading, grounding witness, coherence versus correspondence, memory selection, confabulation.
+
+\section{Introduction}
+\label{sec:intro}
+
+Consider a researcher developing a memory-integrity framework whose only available interlocutors are language models. Every extension is elegant, every step is locally consistent, and nothing in the exchange can ever disconfirm the framework, because the only parties to it are the author and systems with no persistent autobiographical stake in being right. A disciplined response is to mark the entire line of discussion as low-credibility and to decline to raise it --- not from pessimism, but because no channel exists that could lower it on contact with the world. That response is correct, and the reason it is correct is the subject of this paper.
+
+The situation is the classical distinction between coherence and correspondence, recast as a property of a memory architecture. Coherence --- mutual consistency among a system's own records --- is selectable from inside the system. Correspondence --- agreement with something the system did not author --- is not. A recursive memory system that can fold over its own records, maintain a persistent self-model, and prune for internal consistency still has no way to select for correspondence unless some channel couples it to a substrate it does not control. This paper names that channel and gives it a formal handle in the source-downgrading vocabulary.
+
+\paragraph{The gap in the chain.}
+Source downgrading \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's class is the meet of its contributors' classes, capped by an operation ceiling. Pre-inscription memory record generation \cite{Carboni2026PreInscription} supplies the typed records and the \emph{contributor} witnesses the meet presupposes, and certifies the \emph{shape} of a support graph. Neither asks whether a contributor-complete graph is anchored to anything external. A graph can satisfy every local rule and remain a sealed loop. Witness grounding sits upstream of the numbered chain: it is about the channel whose presence the rest of the chain assumes.
+
+\paragraph{Contributions.}
+\begin{enumerate}[leftmargin=1.4em]
+\item Grounding as a predicate over a record's provenance closure, and the flat-gradient result: an ungrounded store has no integrity gradient (\S\ref{sec:core}).
+\item The credibility-laundering invariant: no upward credibility revision without grounded evidence (\S\ref{sec:credibility}).
+\item A single deterministic selection-step demonstration that an ungrounded store can select only on coherence (\S\ref{sec:evidence}).
+\item Executable conformance evidence: a deterministic fixture, a 20-seed property sweep, and a mutation catalog (\S\ref{sec:evidence}).
+\end{enumerate}
+
+\section{Background and Scope}
+\label{sec:background}
+
+\subsection{Prerequisites from the chain}
+\label{sec:prereq}
+
+Witness grounding reuses three structures from the chain and adds one predicate. Stated self-containedly:
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Source order.} A finite set of source classes carries a total integrity order $\preceq$; the default deployment chain is $\fab\prec\simsrc\prec\infer\prec\react\prec\tool\prec\ext$. Source downgrading guarantees a derived record's class never exceeds the meet of its contributors, capped by an operation ceiling; for a derivation that ceiling is $\infer$ \cite{Carboni2026SourceDowngrading}.
+\item \textbf{Contributor witnesses.} The pre-inscription layer requires every derived semantic write to name its material contributors --- a pointer into the support graph --- and certifies that the graph is contributor-complete \cite{Carboni2026PreInscription}.
+\item \textbf{Credibility side channel.} A revisable credibility scalar is carried separately from the source class and revised only by evidence-paired update events; source class is forbidden to track it \cite{Carboni2026TimeVaryingCredibility}.
+\end{enumerate}
+This paper does not re-prove any of the above. It treats them as the substrate the grounding predicate acts on.
+
+\subsection{What witness grounding is not}
+\label{sec:non-claims}
+
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Not a relaxation of the meet.} The meet stands unchanged. An ungrounded store is still correctly capped and non-amplifying; grounding adds nothing to and removes nothing from writeback safety.
+\item \textbf{Not a new source class.} Grounding is a property of a record's provenance closure, not a new point on the lattice.
+\item \textbf{Not a truth oracle.} A grounding witness does not make a record true. A grounded record can still be wrong; an ungrounded one cannot even be checked. Grounding makes a record answerable to something outside the system --- nothing more.
+\item \textbf{Not a claim that ungrounded memory is useless.} An ungrounded summary can be locally convenient. The claim is narrower: an ungrounded \emph{economy} has no correspondence gradient and degrades to coherence-maximization.
+\end{enumerate}
+
+\section{Two Senses of Witness}
+\label{sec:two-witnesses}
+
+The chain uses \emph{witness} in two independent senses, and the distinction is the load-bearing one for this paper.
+
+\begin{definition}[Contributor witness]
+The ordered set of material contributors that support a derived record: a structural pointer into the support graph. Auditable by graph-shape inspection. This is the witness the pre-inscription layer formalizes \cite{Carboni2026PreInscription}.
+\end{definition}
+
+\begin{definition}[Grounding witness]
+A primary record --- one with no stored contributors --- whose source class is $\tool$ or $\ext$: a directly witnessed observation the agent did not author.
+\end{definition}
+
+The two are independent, and contributor completeness is necessary but not sufficient for grounding. A support graph can name every contributor of every derived record and still consist entirely of self-authored material; \S\ref{sec:evidence} exhibits exactly such a store. A reactivation ($\react$) is never itself a grounding witness: it is grounded only transitively, through the closure of whatever it reactivates. Reactivation carries grounding; it does not create it.
+
+\section{The Grounding Predicate and the Flat-Gradient Result}
+\label{sec:core}
+
+Let a \emph{store} be a finite set of records closed under provenance lookup: every contributor id named by a record in the store and resolvable in it points to another record of the store.
+
+\begin{definition}[Grounded]
+A record $r$ is \emph{grounded} in a store $S$, written $\grounded(r)$, if $r$ is a grounding witness, or the transitive provenance closure of $r$ in $S$ contains a grounding witness.
+\end{definition}
+
+\begin{definition}[Effective ceiling]
+The \emph{effective ceiling} of $r$ in $S$ is $\Source(r)$ if $\grounded(r)$, and $\meet(\Source(r),\infer)$ otherwise.
+\end{definition}
+
+\begin{definition}[Grounding ratio]
+The \emph{grounding ratio} $\gratio(S)$ is the fraction of routing-eligible records of $S$ that are grounded.
+\end{definition}
+
+The effective ceiling is the source class a record may legitimately route as. A grounded record keeps its own class. An ungrounded record is capped at $\infer$, because $\infer$ is the highest class a purely self-authored support graph can reach: a derivation's class is meet-bounded by the derivation ceiling $\infer$, and a primary record above $\infer$ would, by definition, be a grounding witness.
+
+\begin{proposition}[Flat gradient]
+\label{prop:flat}
+If $\gratio(S)=0$, then every record of $S$ has effective ceiling $\preceq\infer$, and $S$ has no record whose effective ceiling exceeds $\infer$.
+\end{proposition}
+
+\noindent\emph{Proof sketch.} With $\gratio(S)=0$ no record is grounded, so every effective ceiling is $\meet(\Source(r),\infer)\preceq\infer$. \qed
+
+\begin{proposition}[Gradient--ratio equivalence]
+\label{prop:equiv}
+$S$ has a record whose effective ceiling exceeds $\infer$ if and only if $\gratio(S)>0$.
+\end{proposition}
+
+\noindent\emph{Proof sketch.} ($\Rightarrow$) A record above $\infer$ is grounded, so $\gratio(S)>0$. ($\Leftarrow$) If some record is grounded, its closure contains a grounding witness $w$; $w$ is primary with $\Source(w)\in\{\tool,\ext\}$, so $w$ is itself grounded and its effective ceiling is $\Source(w)\succ\infer$. \qed
+
+Call the existence of a record above $\infer$ the store's \emph{integrity gradient}. Propositions~\ref{prop:flat} and~\ref{prop:equiv} together say: an ungrounded store has no integrity gradient, and the gradient appears exactly when grounding does. The self-authored band $\fab\prec\simsrc\prec\infer$ is orderable, but every point in it is equally uncoupled from the world; the gradient that selection toward correspondence requires is the portion of the order \emph{above} $\infer$. An ungrounded store is not unsafe --- the meet keeps every record correctly capped --- it is worthless for correspondence-directed selection, which for a recursive memory system is the more serious failure.
+
+\section{The Credibility-Laundering Invariant}
+\label{sec:credibility}
+
+Grounding also bounds belief revision. The time-varying credibility layer revises a record's credibility through evidence-paired update events and admits an upward revision only from an evidence record of a witness-coupled class \cite{Carboni2026TimeVaryingCredibility}. That admissibility test inspects the evidence record's \emph{surface label}. A self-authored record relabelled to $\ext$ passes it.
+
+\begin{specinvariant}[No upward credibility revision without grounding]
+\label{inv:cred}
+A credibility revision with positive delta is admitted only if it is paired with an evidence record $e$ such that $\grounded(e)$. A revision with non-positive delta is always admitted.
+\end{specinvariant}
+
+The asymmetry is deliberate and mirrors source downgrading's downward-only freedom. Lowering credibility is conservative and needs no grounding; raising it is a claim about the world and requires a channel to the world. The grounding check walks the evidence record's provenance closure, so it resists the relabelling that defeats a surface-label test: a record dressed as $\ext$ but derived from self-authored material has an ungrounded closure and is refused as upward evidence. Returning to \S\ref{sec:intro}: pinning a sealed discussion to low credibility is the always-admissible downward move; raising it would demand a grounding witness the loop cannot supply.
+
+\section{Mechanism}
+\label{sec:mechanism}
+
+The implementation under \path{src/fgm/extensions/witness_grounding.py} realizes the predicate and the guard directly. \texttt{is\_grounding\_witness} tests the primary-and-witness-class condition; \texttt{provenance\_closure} walks the stored ancestor set; \texttt{is\_grounded} combines them; \texttt{grounding\_ratio} and \texttt{has\_integrity\_gradient} report the store-level metrics; \texttt{apply\_grounded\_credibility\_update} enforces Invariant~\ref{inv:cred} by reusing the credibility-revision helper of the time-varying layer behind the grounding check; \texttt{select\_record} performs the selection step of \S\ref{sec:evidence}. The module satisfies six specification invariants under the stated definitions:
+
+\begin{specinvariant}[Closure soundness]
+$\grounded(r)$ holds if and only if $r$ or some record of its provenance closure is a grounding witness.
+\end{specinvariant}
+\begin{specinvariant}[Ungrounded cap]
+If $r$ is not grounded, its effective ceiling does not exceed $\infer$.
+\end{specinvariant}
+\begin{specinvariant}[Contributor independence]
+Contributor completeness does not imply grounding: a contributor-complete store may have $\gratio=0$.
+\end{specinvariant}
+\begin{specinvariant}[Credibility grounding]
+No upward credibility revision is admitted without grounded evidence (Invariant~\ref{inv:cred}).
+\end{specinvariant}
+\begin{specinvariant}[Downward freedom]
+A non-positive credibility revision is always admitted.
+\end{specinvariant}
+\begin{specinvariant}[Laundering detectability]
+A record carrying a $\tool$ or $\ext$ label while having stored contributors is statically detectable as a laundered witness; a grounding witness is primary by definition.
+\end{specinvariant}
+
+\section{Conformance Evidence}
+\label{sec:evidence}
+
+The deterministic fixture is six stores with explicit ground truth: a fully grounded store; a fully ungrounded store; a partially grounded store; a \emph{contributor-complete but ungrounded} store, in which every contributor is named yet no closure reaches a witness; a \emph{laundered-witness} negative control, an $\ext$-labelled record with self-authored contributors; and a \emph{reactivation-carrier} store, distinguishing a bare $\react$ record (ungrounded) from a $\react$ record grounded transitively through an $\ext$ leaf. The evaluation checks per-record grounding, the integrity-gradient predicate, laundering detection, and the input-meet monotonicity that no record is more trusted than its weakest contributor.
+
+The randomized harness generates acyclic stores over 20 seeds and checks four invariants: closure soundness; ungrounded records capped at $\infer$; witness monotonicity, that adding a grounding witness as a contributor never un-grounds a record; and the gradient--ratio equivalence of Proposition~\ref{prop:equiv}. The mutation catalog applies three deliberate faults --- a witness check that drops the primary requirement, a credibility guard that admits ungrounded upward evidence, and a selection step that ignores grounding --- and confirms a negative control catches each. All sections pass; results are regenerated under \path{results/architecture/witness_grounding_summary.json}.
+
+\subsection{Selection-step demonstration}
+\label{sec:selection}
+
+A single deterministic selection step makes the flat-gradient result concrete. Given a store and a set of candidate records, \texttt{select\_record} decides as follows: if any candidate is grounded, the grounding gradient breaks the choice (the grounded candidate of highest effective ceiling wins); if no candidate is grounded, the correspondence gradient is flat and the choice falls to a coherence score alone. On an ungrounded store the step therefore reports that coherence was load-bearing; on a store with a grounded candidate it reports correspondence. This demonstrates the \emph{mechanism} of the flat-gradient result --- that an ungrounded store leaves selection nothing but coherence to act on --- and is one deterministic step, not a proof of asymptotic convergence.
+
+\section{Discussion}
+\label{sec:discussion}
+
+Witness grounding is upstream of the entire source-axis chain. Source downgrading and pre-inscription give the lattice, the meet, and the contributor witness; they assume the externally coupled labels at the bottom of a derivation exist. Source decay \cite{Carboni2026SourceDecay} is the mirror image of inscription, demoting a record when its witness is lost mid-life. All of them presuppose that a witness is what licenses a class above $\infer$. This paper is about the witness \emph{channel} itself --- the thing whose presence the rest of the chain assumes and whose absence flattens the integrity gradient the chain's later valuations all operate within.
+
+\begin{remark}[Bracketed conjecture]
+\label{rem:conjecture}
+The following is a conjecture, not a result of this paper, and the formal machinery above does not reach it. Self-indexing recursive memory may be necessary but is not sufficient for consciousness-like continuity; a missing necessary condition may be a grounding-witness channel, since without one a system cannot distinguish a correspondence-bearing memory from coherent residue. This is a \emph{necessary-condition} statement only. It is not a claim that the source-downgrading chain proves anything about consciousness, and not a claim that self-indexing recursive memory plus witnesses is sufficient for it. The chain's formal claims and this conjecture are kept visibly separate by design.
+\end{remark}
+
+\subsection{Future work}
+\label{sec:future}
+
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Graded grounding.} Grounding here is binary. A graded version --- grounding strength as a function of how many self-authored derivation steps separate a record from its nearest grounding witness --- would yield a per-record correspondence gradient distinct from both source class and scalar valuation.
+\item \textbf{Selection dynamics.} The selection step is one step. A model of repeated selection over a store could attempt to make the convergence-to-confabulation claim a provable statement about coherence-maximizing fixed points.
+\item \textbf{Store-level de-grounding.} If grounding is a store property, mass witness loss is a de-grounding event for an entire economy; the relation to source decay, and whether a store can decay below a recoverable grounding threshold, is open.
+\item \textbf{Gate enforcement.} Whether the pre-inscription gate should reject or quarantine an ungrounded derived candidate, or whether grounding is a store-level property that should not be enforced per write, remains to be settled.
+\end{enumerate}
+
+\begin{thebibliography}{9}
+
+\bibitem{Carboni2026SourceDowngrading}
+D.~F.~Carboni.
+\newblock Source Downgrading: Trust-Bounded Writeback for Derived Memory Records.
+\newblock Zenodo, 2026.
+\newblock \texttt{doi:10.5281/zenodo.20164155}.
+
+\bibitem{Carboni2026PreInscription}
+D.~F.~Carboni.
+\newblock Pre-Inscription Memory Record Generation: Boundary Typing and Contributor Witnesses for Source-Downgraded Agent Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026TimeVaryingCredibility}
+D.~F.~Carboni.
+\newblock Time-Varying Credibility: A Belief-Revision Layer for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\bibitem{Carboni2026SourceDecay}
+D.~F.~Carboni.
+\newblock Source Decay: Witness-Loss Demotion for Source-Downgraded Recursive Memory.
+\newblock Manuscript, 2026.
+
+\end{thebibliography}
+
+\end{document}
