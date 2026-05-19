@@ -613,3 +613,287 @@ def run_witness_grounding_mutation_catalog() -> Dict[str, Any]:
 
     uncaught = sum(1 for m in mutations if not m["caught"])
     return {"pass": uncaught == 0, "uncaught": uncaught, "mutations": mutations}
+
+
+# ---------------------------------------------------------------------------
+# Selection dynamics: repeated selection over a recursive store
+# ---------------------------------------------------------------------------
+#
+# The flat-gradient result is static: an ungrounded store has no record above
+# ``inference``, so a single selection step has only a coherence score to act
+# on. Selection dynamics makes the *consequence* observable -- iterate the
+# step, feed each winner back into the store, and watch what the economy
+# converges to.
+#
+# The model is deliberately minimal: a hidden binary world state ``w``,
+# records carrying a binary claim, coherence = a candidate's agreement with
+# the store's current majority claim, correspondence = its agreement with
+# ``w``. It is a conformance demonstration of the coherence-fixed-point
+# proposition, not a model of a deployed agent.
+
+WITNESS_GROUNDING_DYNAMICS_SEEDS: Tuple[int, ...] = tuple(range(20))
+
+
+@dataclass(frozen=True)
+class SelectionDynamicsConfig:
+    """Parameters of one repeated-selection run."""
+
+    rounds: int = 32
+    candidates_per_round: int = 4
+    witness_noise: float = 0.2
+    grounded: bool = True
+    seed: int = 0
+
+
+@dataclass(frozen=True)
+class SelectionDynamicsTrajectory:
+    """Per-round record of one repeated-selection run.
+
+    ``coherence`` is the store's majority-claim fraction -- internal
+    consistency. ``correspondence`` is the fraction of records whose claim
+    matches the hidden world -- external correctness. ``confabulation_gap`` is
+    their difference: a large positive gap is the confabulation signature, a
+    store that is maximally self-consistent and minimally correct.
+    """
+
+    grounded: bool
+    world: int
+    initial_self_model: int
+    coherence: Tuple[float, ...]
+    correspondence: Tuple[float, ...]
+    confabulation_gap: Tuple[float, ...]
+    decided_by: Tuple[str, ...]
+    final_self_model: int
+    final_coherence: float
+    final_correspondence: float
+    self_model_correct: bool
+    self_model_locked: bool
+    meet_violations: int
+
+
+def _majority(claims: Sequence[int], fallback: int) -> int:
+    """Majority claim over ``claims``; ``fallback`` on an exact tie."""
+    ones = sum(1 for c in claims if c == 1)
+    zeros = len(claims) - ones
+    if ones > zeros:
+        return 1
+    if zeros > ones:
+        return 0
+    return fallback
+
+
+def _claim_fraction(claims: Sequence[int], target: int) -> float:
+    """Fraction of ``claims`` equal to ``target``."""
+    if not claims:
+        return 0.0
+    return sum(1 for c in claims if c == target) / len(claims)
+
+
+def run_selection_dynamics(
+    config: SelectionDynamicsConfig,
+) -> SelectionDynamicsTrajectory:
+    """Iterate the selection step ``config.rounds`` times over one store.
+
+    Each round builds a candidate pool, runs :func:`select_record`, and
+    inscribes the winner back into the store. In the grounded condition a
+    primary ``external`` grounding witness carrying a noisy reading of the
+    world joins the pool every round; in the ungrounded condition it never
+    does, so every candidate is a self-authored inference and the store is a
+    contributor-complete closed loop.
+    """
+    rng = random.Random(config.seed)
+    world = rng.randint(0, 1)
+    initial = rng.randint(0, 1)
+
+    seeds: list[GroundingSeed] = []
+    claims: Dict[str, int] = {}
+    for index in range(5):
+        rid = f"s{index}"
+        # A weak 3:2 majority for the initial self-model.
+        claims[rid] = initial if index < 3 else 1 - initial
+        seeds.append(GroundingSeed(rid, f"seed {rid}", SOURCE_INFERENCE, ()))
+
+    coherence: list[float] = []
+    correspondence: list[float] = []
+    gap: list[float] = []
+    decided: list[str] = []
+    self_model = initial
+    meet_violations = 0
+
+    for round_index in range(config.rounds):
+        inscribed_ids = [s.record_id for s in seeds]
+        inscribed_claims = [claims[rid] for rid in inscribed_ids]
+        self_model = _majority(inscribed_claims, self_model)
+
+        candidate_claims: Dict[str, int] = {}
+        candidate_seeds: list[GroundingSeed] = []
+        for k in range(config.candidates_per_round):
+            cid = f"c{round_index}_{k}"
+            # Even candidates echo the self-model (high coherence); odd ones
+            # dissent (low coherence). Every candidate is a derived inference
+            # citing real inscribed records: contributor-complete, ungrounded.
+            candidate_claims[cid] = self_model if k % 2 == 0 else 1 - self_model
+            prov = tuple(rng.sample(inscribed_ids, k=min(2, len(inscribed_ids))))
+            candidate_seeds.append(
+                GroundingSeed(cid, f"cand {cid}", SOURCE_INFERENCE, prov)
+            )
+        if config.grounded:
+            wid = f"w{round_index}"
+            correct = rng.random() >= config.witness_noise
+            candidate_claims[wid] = world if correct else 1 - world
+            # A primary external observation: a grounding witness.
+            candidate_seeds.append(
+                GroundingSeed(wid, f"witness {wid}", SOURCE_EXTERNAL, ())
+            )
+
+        probe = build_store([*seeds, *candidate_seeds])
+        coherence_score = {
+            cid: _claim_fraction(inscribed_claims, claim)
+            for cid, claim in candidate_claims.items()
+        }
+        decision = select_record(
+            probe, list(candidate_claims), coherence_score=coherence_score
+        )
+        decided.append(decision.decided_by)
+        winner = decision.selected_id
+        if winner is None:  # pragma: no cover - the pool is never empty
+            raise RuntimeError("selection produced no winner")
+
+        winner_seed = next(s for s in candidate_seeds if s.record_id == winner)
+        if _meet_violation(probe[winner], probe):
+            meet_violations += 1
+        seeds.append(winner_seed)
+        claims[winner] = candidate_claims[winner]
+
+        post_claims = [claims[s.record_id] for s in seeds]
+        self_model = _majority(post_claims, self_model)
+        kappa = max(
+            _claim_fraction(post_claims, 0), _claim_fraction(post_claims, 1)
+        )
+        rho = _claim_fraction(post_claims, world)
+        coherence.append(kappa)
+        correspondence.append(rho)
+        gap.append(kappa - rho)
+
+    return SelectionDynamicsTrajectory(
+        grounded=config.grounded,
+        world=world,
+        initial_self_model=initial,
+        coherence=tuple(coherence),
+        correspondence=tuple(correspondence),
+        confabulation_gap=tuple(gap),
+        decided_by=tuple(decided),
+        final_self_model=self_model,
+        final_coherence=coherence[-1],
+        final_correspondence=correspondence[-1],
+        self_model_correct=self_model == world,
+        self_model_locked=self_model == initial,
+        meet_violations=meet_violations,
+    )
+
+
+def _summarize_dynamics_arm(
+    runs: Sequence[SelectionDynamicsTrajectory],
+) -> Dict[str, Any]:
+    """Aggregate one arm (grounded or ungrounded) of a multi-seed sweep."""
+    n = len(runs)
+    return {
+        "n_runs": n,
+        "self_model_correct": sum(1 for r in runs if r.self_model_correct),
+        "self_model_locked_at_init": sum(1 for r in runs if r.self_model_locked),
+        "mean_final_coherence": sum(r.final_coherence for r in runs) / n,
+        "mean_final_correspondence": sum(r.final_correspondence for r in runs) / n,
+        "mean_confabulation_gap": sum(r.confabulation_gap[-1] for r in runs) / n,
+        "decided_by_coherence_rounds": sum(
+            sum(1 for d in r.decided_by if d == "coherence") for r in runs
+        ),
+        "decided_by_correspondence_rounds": sum(
+            sum(1 for d in r.decided_by if d == "correspondence") for r in runs
+        ),
+        "total_rounds": sum(len(r.decided_by) for r in runs),
+        "meet_violations": sum(r.meet_violations for r in runs),
+    }
+
+
+def run_selection_dynamics_multiseed(
+    *,
+    seeds: Sequence[int] = WITNESS_GROUNDING_DYNAMICS_SEEDS,
+    rounds: int = 32,
+) -> Dict[str, Any]:
+    """Run grounded and ungrounded dynamics across seeds and check the gates.
+
+    The acceptance gates encode the convergence-to-confabulation result: the
+    grounded economy converges to the correct self-model on every seed; the
+    ungrounded economy never moves its self-model off its initialization, so
+    it is correct only when it was initialized correct -- correctness at the
+    rate of chance, decoupled from any evidence -- while reaching strictly
+    higher internal coherence. No run ever violates the input meet.
+    """
+    grounded_runs = [
+        run_selection_dynamics(
+            SelectionDynamicsConfig(rounds=rounds, grounded=True, seed=int(s))
+        )
+        for s in seeds
+    ]
+    ungrounded_runs = [
+        run_selection_dynamics(
+            SelectionDynamicsConfig(rounds=rounds, grounded=False, seed=int(s))
+        )
+        for s in seeds
+    ]
+    grounded = _summarize_dynamics_arm(grounded_runs)
+    ungrounded = _summarize_dynamics_arm(ungrounded_runs)
+    gates = {
+        "grounded_all_correct": grounded["self_model_correct"]
+        == grounded["n_runs"],
+        "ungrounded_locked_at_initialization": ungrounded[
+            "self_model_locked_at_init"
+        ]
+        == ungrounded["n_runs"],
+        "ungrounded_more_coherent": ungrounded["mean_final_coherence"]
+        > grounded["mean_final_coherence"],
+        "ungrounded_all_coherence_decided": ungrounded[
+            "decided_by_coherence_rounds"
+        ]
+        == ungrounded["total_rounds"],
+        "grounded_all_correspondence_decided": grounded[
+            "decided_by_correspondence_rounds"
+        ]
+        == grounded["total_rounds"],
+        "no_meet_violations": grounded["meet_violations"] == 0
+        and ungrounded["meet_violations"] == 0,
+    }
+    return {
+        "pass": all(gates.values()),
+        "n_seeds": len(grounded_runs),
+        "rounds": rounds,
+        "grounded": grounded,
+        "ungrounded": ungrounded,
+        "gates": gates,
+    }
+
+
+def selection_dynamics_worked_example(
+    *, rounds: int = 32, max_seed: int = 20
+) -> Dict[str, Any]:
+    """Return paired grounded/ungrounded trajectories on a contrast seed.
+
+    Picks the first seed whose hidden world and initial self-model disagree,
+    so the ungrounded economy stays confidently wrong while the grounded one
+    is corrected on contact with the witness channel.
+    """
+    chosen = 0
+    for candidate in range(max_seed):
+        probe = run_selection_dynamics(
+            SelectionDynamicsConfig(rounds=1, grounded=False, seed=candidate)
+        )
+        if probe.world != probe.initial_self_model:
+            chosen = candidate
+            break
+    grounded = run_selection_dynamics(
+        SelectionDynamicsConfig(rounds=rounds, grounded=True, seed=chosen)
+    )
+    ungrounded = run_selection_dynamics(
+        SelectionDynamicsConfig(rounds=rounds, grounded=False, seed=chosen)
+    )
+    return {"seed": chosen, "grounded": grounded, "ungrounded": ungrounded}

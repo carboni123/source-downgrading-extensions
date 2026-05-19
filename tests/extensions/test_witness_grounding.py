@@ -11,6 +11,7 @@ from fgm.extensions.time_varying_credibility import (
     CredibilityUpdate,
 )
 from fgm.extensions.witness_grounding import (
+    SelectionDynamicsConfig,
     apply_grounded_credibility_update,
     build_store,
     detect_laundered_witness,
@@ -23,6 +24,8 @@ from fgm.extensions.witness_grounding import (
     is_primary,
     make_witness_grounding_fixture,
     provenance_closure,
+    run_selection_dynamics,
+    selection_dynamics_worked_example,
     select_record,
 )
 
@@ -249,3 +252,59 @@ def test_evaluate_detects_a_corrupted_expectation() -> None:
     summary = evaluate_witness_grounding([broken, *cases[1:]])
     assert not summary["pass"]
     assert summary["gradient_mismatches"] == 1
+
+
+# --- Selection dynamics ----------------------------------------------------
+
+
+def test_ungrounded_dynamics_locks_self_model_and_climbs_coherence() -> None:
+    # An ungrounded economy: every round is decided by coherence, the
+    # self-model never moves off its initialization, and store coherence
+    # rises monotonically toward unity (the coherence fixed point).
+    run = run_selection_dynamics(SelectionDynamicsConfig(grounded=False, seed=4))
+    assert run.self_model_locked
+    assert run.final_self_model == run.initial_self_model
+    assert all(d == "coherence" for d in run.decided_by)
+    assert all(
+        later >= earlier
+        for earlier, later in zip(run.coherence, run.coherence[1:])
+    )
+    assert run.final_coherence > run.coherence[0]
+    assert run.meet_violations == 0
+
+
+def test_grounded_dynamics_converges_to_the_world() -> None:
+    # A grounded economy: every round is decided by correspondence, and the
+    # self-model converges to the hidden world even when initialized wrong.
+    run = run_selection_dynamics(SelectionDynamicsConfig(grounded=True, seed=4))
+    assert run.world != run.initial_self_model  # seed 4 starts wrong
+    assert run.self_model_correct
+    assert run.final_self_model == run.world
+    assert all(d == "correspondence" for d in run.decided_by)
+    assert run.meet_violations == 0
+
+
+def test_worked_example_shows_the_confabulation_gap() -> None:
+    example = selection_dynamics_worked_example()
+    grounded = example["grounded"]
+    ungrounded = example["ungrounded"]
+    # The grounded economy is corrected; the ungrounded economy is not.
+    assert grounded.self_model_correct
+    assert not ungrounded.self_model_correct
+    # Yet the ungrounded store is *more* internally coherent: coherence is
+    # not evidence of correspondence.
+    assert ungrounded.final_coherence > grounded.final_coherence
+    # The confabulation gap (coherence minus correspondence) opens up only in
+    # the ungrounded run.
+    assert ungrounded.confabulation_gap[-1] > grounded.confabulation_gap[-1]
+    assert ungrounded.meet_violations == 0
+    assert grounded.meet_violations == 0
+
+
+def test_dynamics_never_violates_the_meet() -> None:
+    for seed in range(20):
+        for grounded in (True, False):
+            run = run_selection_dynamics(
+                SelectionDynamicsConfig(grounded=grounded, seed=seed)
+            )
+            assert run.meet_violations == 0, (seed, grounded)

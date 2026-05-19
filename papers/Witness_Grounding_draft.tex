@@ -55,9 +55,11 @@ The Grounding Channel Upstream of Source-Downgraded Recursive Memory}
 
 \noindent\textbf{Proposed account.} \emph{Grounding} is a predicate over a record's transitive provenance closure: a record is grounded when its closure reaches a primary \emph{grounding witness} --- a $\tool$ or $\ext$ leaf the agent did not author. This adds no source class and changes no meet. Read dynamically, the foundation order $\fab\prec\simsrc\prec\infer\prec\react\prec\tool\prec\ext$ already encodes the claim: $\infer$ is the ceiling of any purely self-authored support graph. A store with no grounded record has every record capped at $\infer$; with no record above $\infer$ it has no integrity \emph{gradient}, and selection --- a gradient phenomenon --- can then optimize only coherence, never correspondence.
 
+\noindent\textbf{Dynamical result.} Read statically the flat gradient is a missing distinction; iterated, it is a failure mode. We give a repeated-selection process and prove that an ungrounded recursive economy converges to a coherence fixed point whose correspondence to the world is fixed at initialization (Proposition~\ref{prop:fixedpoint}, Corollary~\ref{cor:confab}). A 20-seed experiment measures it: the ungrounded economy ends \emph{strictly more internally coherent} than a grounded one and correct only at the rate of its own initialization, while every record stays within the meet.
+
 \noindent\textbf{Credibility corollary.} The same channel bounds belief revision. An upward credibility revision is admitted only when it is paired with grounded evidence. This refines the time-varying credibility layer's evidence check, which inspects an evidence record's surface label and is therefore spoofable by relabelling a self-authored record to a witness class.
 
-\noindent\textbf{Scope.} The contribution is the grounding predicate, the flat-gradient result, the credibility-laundering invariant, a single deterministic selection-step demonstration, and executable conformance evidence under \path{src/fgm/extensions/witness_grounding.py}. The central claim is:
+\noindent\textbf{Scope.} The contribution is the grounding predicate, the flat-gradient result, the credibility-laundering invariant, a coherence-fixed-point proposition with a multi-seed selection-dynamics experiment that measures convergence to confabulation, and executable conformance evidence under \path{src/fgm/extensions/witness_grounding.py}. The central claim is:
 \begin{center}
 \fbox{\parbox{0.92\linewidth}{\centering
 a recursive memory economy with no grounding-witness channel remains correctly capped by the meet, but loses its integrity gradient and can select only for coherence; grounding, not the meet, is what makes correspondence selectable.}}
@@ -65,7 +67,7 @@ a recursive memory economy with no grounding-witness channel remains correctly c
 \end{abstract}
 
 \medskip
-\noindent\textbf{Draft status.} This is a \texttt{\_draft} manuscript: a final polishing pass is still expected before reclassification. The empirical envelope is a deterministic six-case fixture, a 20-seed randomized property sweep, and a seeded mutation catalog, regenerated under \path{results/architecture/witness_grounding_summary.json}. The selection-step result is a \emph{single deterministic step}; the convergence-to-confabulation reading is an explicitly bracketed conjecture (Remark~\ref{rem:conjecture}), not a measured result.
+\noindent\textbf{Draft status.} This is a \texttt{\_draft} manuscript: a final polishing pass is still expected before reclassification. The empirical envelope is a deterministic six-case fixture, a 20-seed randomized property sweep, a seeded mutation catalog, and a 20-seed selection-dynamics experiment, regenerated under \path{results/architecture/witness_grounding_summary.json}. The convergence-to-confabulation result is a proposition (Proposition~\ref{prop:fixedpoint}) together with a measured experiment over the formal selection model of \S\ref{sec:dynamics}; the \emph{consciousness} reading of grounding remains an explicitly bracketed conjecture (Remark~\ref{rem:conjecture}), not a measured result, and the formal machinery does not reach it.
 
 \medskip
 \noindent\textbf{Reproducibility artifacts.}
@@ -86,7 +88,7 @@ a recursive memory economy with no grounding-witness channel remains correctly c
 
 A recursive memory system can agree with itself indefinitely and still be wrong. Consider a researcher developing a memory-integrity framework whose only available interlocutors are language models. Every extension is elegant, every step is locally consistent, and nothing in the exchange can ever disconfirm the framework, because the only parties to it are the author and systems with no persistent autobiographical stake in being right. A disciplined response is to mark the entire line of discussion as low-credibility and to decline to raise it --- not from pessimism, but because no channel exists that could lower it on contact with the world. That response is correct, and the reason it is correct is the subject of this paper.
 
-The situation is the classical distinction between coherence and correspondence, recast as a property of a memory architecture. It is, in cognitive terms, the distinction that source-monitoring research studies as the attribution of a content to its origin \cite{JohnsonHashtroudiLindsay1993}. Coherence --- mutual consistency among a system's own records --- is selectable from inside the system. Correspondence --- agreement with something the system did not author --- is not. A recursive memory system that can fold over its own records, maintain a persistent self-model, and prune for internal consistency still has no way to select for correspondence unless some channel couples it to a substrate it does not control. This paper names that channel and gives it a formal handle in the source-downgrading vocabulary.
+The situation is the classical distinction between coherence and correspondence, recast as a property of a memory architecture. It is, in cognitive terms, the distinction that source-monitoring research studies as the attribution of a content to its origin \cite{JohnsonHashtroudiLindsay1993}. Coherence --- mutual consistency among a system's own records --- is selectable from inside the system. Correspondence --- agreement with something the system did not author --- is not. A recursive memory system that can fold over its own records, maintain a persistent self-model, and prune for internal consistency still has no way to select for correspondence unless some channel couples it to a substrate it does not control. This paper names that channel, gives it a formal handle in the source-downgrading vocabulary, and shows what its absence costs once selection is iterated.
 
 \paragraph{The gap in the chain.}
 Source downgrading \cite{Carboni2026SourceDowngrading} fixes a source class for every record and a derivation rule: a derived record's class is the meet of its contributors' classes, capped by an operation ceiling. Pre-inscription memory record generation \cite{Carboni2026PreInscription} supplies the typed records and the \emph{contributor} witnesses the meet presupposes, and certifies the \emph{shape} of a support graph. Neither asks whether a contributor-complete graph is anchored to anything external. A graph can satisfy every local rule and remain a sealed loop. Witness grounding sits upstream of the numbered chain: it is about the channel whose presence the rest of the chain assumes.
@@ -95,8 +97,8 @@ Source downgrading \cite{Carboni2026SourceDowngrading} fixes a source class for 
 \begin{enumerate}[leftmargin=1.4em]
 \item Grounding as a predicate over a record's provenance closure, and the flat-gradient result: an ungrounded store has no integrity gradient (\S\ref{sec:core}).
 \item The credibility-laundering invariant: no upward credibility revision without grounded evidence (\S\ref{sec:credibility}).
-\item A single deterministic selection-step demonstration that an ungrounded store can select only on coherence (\S\ref{sec:evidence}).
-\item Executable conformance evidence: a deterministic fixture, a 20-seed property sweep, and a mutation catalog (\S\ref{sec:evidence}).
+\item A repeated-selection process with a coherence-fixed-point proposition: an ungrounded recursive economy converges on a confabulating fixed point, while the meet keeps every record correctly capped throughout (\S\ref{sec:dynamics}).
+\item Executable conformance evidence: a deterministic fixture, a 20-seed property sweep, a mutation catalog, and a 20-seed selection-dynamics experiment that measures the convergence result (\S\ref{sec:evidence}).
 \end{enumerate}
 
 \section{Background and Scope}
@@ -171,7 +173,7 @@ $S$ has a record whose effective ceiling exceeds $\infer$ if and only if $\grati
 
 \noindent\emph{Proof sketch.} ($\Rightarrow$) A record above $\infer$ is grounded, so $\gratio(S)>0$. ($\Leftarrow$) If some record is grounded, its closure contains a grounding witness $w$; $w$ is primary with $\Source(w)\in\{\tool,\ext\}$, so $w$ is itself grounded and its effective ceiling is $\Source(w)\succ\infer$. \qed
 
-Call the existence of a record above $\infer$ the store's \emph{integrity gradient}. Propositions~\ref{prop:flat} and~\ref{prop:equiv} together say: an ungrounded store has no integrity gradient, and the gradient appears exactly when grounding does. The primitive question for a store is therefore binary --- whether it contains \emph{any} grounding witness at all --- and the grounding ratio $\gratio$ is the graded refinement of that binary, with Proposition~\ref{prop:equiv} licensing the move between them. The self-authored band $\fab\prec\simsrc\prec\infer$ is orderable, but every point in it is equally uncoupled from the world; the gradient that selection toward correspondence requires is the portion of the order \emph{above} $\infer$. An ungrounded store is not unsafe --- the meet keeps every record correctly capped --- it is worthless for correspondence-directed selection, which for a recursive memory system is the more serious failure.
+Call the existence of a record above $\infer$ the store's \emph{integrity gradient}. Propositions~\ref{prop:flat} and~\ref{prop:equiv} together say: an ungrounded store has no integrity gradient, and the gradient appears exactly when grounding does. The primitive question for a store is therefore binary --- whether it contains \emph{any} grounding witness at all --- and the grounding ratio $\gratio$ is the graded refinement of that binary, with Proposition~\ref{prop:equiv} licensing the move between them. The self-authored band $\fab\prec\simsrc\prec\infer$ is orderable, but every point in it is equally uncoupled from the world; the gradient that selection toward correspondence requires is the portion of the order \emph{above} $\infer$. An ungrounded store is not unsafe --- the meet keeps every record correctly capped --- it is worthless for correspondence-directed selection, which for a recursive memory system is the more serious failure. \S\ref{sec:dynamics} shows that this is not only a missing distinction but, once selection is iterated, an attractor.
 
 \section{The Credibility-Laundering Invariant}
 \label{sec:credibility}
@@ -188,7 +190,7 @@ The asymmetry is deliberate and mirrors source downgrading's downward-only freed
 \section{Mechanism}
 \label{sec:mechanism}
 
-The implementation under \path{src/fgm/extensions/witness_grounding.py} realizes the predicate and the guard directly. \texttt{is\_grounding\_witness} tests the primary-and-witness-class condition; \texttt{provenance\_closure} walks the stored ancestor set; \texttt{is\_grounded} combines them; \texttt{grounding\_ratio} and \texttt{has\_integrity\_gradient} report the store-level metrics; \texttt{apply\_grounded\_credibility\_update} enforces Invariant~\ref{inv:cred} by reusing the credibility-revision helper of the time-varying layer behind the grounding check; \texttt{select\_record} performs the selection step of \S\ref{sec:evidence}. The module satisfies six specification invariants under the stated definitions:
+The implementation under \path{src/fgm/extensions/witness_grounding.py} realizes the predicate, the guard, and the dynamics directly. \texttt{is\_grounding\_witness} tests the primary-and-witness-class condition; \texttt{provenance\_closure} walks the stored ancestor set; \texttt{is\_grounded} combines them; \texttt{grounding\_ratio} and \texttt{has\_integrity\_gradient} report the store-level metrics; \texttt{apply\_grounded\_credibility\_update} enforces Invariant~\ref{inv:cred} by reusing the credibility-revision helper of the time-varying layer behind the grounding check; \texttt{select\_record} performs one selection step, and \texttt{run\_selection\_dynamics} iterates it into the repeated-selection process of \S\ref{sec:dynamics}. The module satisfies six specification invariants under the stated definitions:
 
 \begin{specinvariant}[Closure soundness]
 $\grounded(r)$ holds if and only if $r$ or some record of its provenance closure is a grounding witness.
@@ -209,6 +211,57 @@ A non-positive credibility revision is always admitted.
 A record carrying a $\tool$ or $\ext$ label while having stored contributors is statically detectable as a laundered witness; a grounding witness is primary by definition.
 \end{specinvariant}
 
+\section{Selection Dynamics}
+\label{sec:dynamics}
+
+Propositions~\ref{prop:flat} and~\ref{prop:equiv} are static. They describe a store at an instant: an ungrounded store has no record above $\infer$, so a selection step has only a coherence score to act on. They do not say what happens when the step is iterated --- when each selected record is inscribed and becomes part of the store the next step reads. A recursive memory economy is exactly such an iteration: it folds over its own records, and the output of one selection is the input of the next. This section makes the dynamical consequence of the flat gradient explicit and turns the informal claim that an ungrounded economy ``converges, smoothly and confidently, on a self-consistent confabulation'' into a statement with a proof.
+
+\subsection{The repeated-selection process}
+\label{sec:process}
+
+Fix a hidden world state $w\in\{0,1\}$. Each record carries a binary \emph{claim}. For a store $S$, write $f_b(S)$ for the fraction of routing-eligible records whose claim is $b$, and define
+\begin{itemize}
+\item the \emph{self-model} $m(S)=\arg\max_b f_b(S)$, the store's majority claim (an exact tie holds the previous value);
+\item \emph{coherence} $\kappa(S)=\max_b f_b(S)$, the majority fraction --- a measure of internal consistency, computable from inside the store;
+\item \emph{correspondence} $c(S)=f_w(S)$, the fraction of records that agree with the world --- computable only by an observer with access to $w$, that is, only through a grounding witness.
+\end{itemize}
+The asymmetry between $\kappa$ and $c$ is the whole point: $\kappa$ is a function of the store alone; $c$ is a function of the store \emph{and} the world. A system with no grounding-witness channel can always read $\kappa$ and can never read $c$.
+
+The process runs in rounds $t=1,\dots,T$ over a store $S_t$, from a seed store $S_0$ with a weak majority. Round $t$:
+\begin{enumerate}[leftmargin=1.4em]
+\item \textbf{Candidate pool.} Generate $n$ \emph{derived} inference records, each citing records of $S_{t-1}$ as contributors. The pool is contributor-complete by construction. Some candidates echo the current self-model (claim $m(S_{t-1})$); some dissent.
+\item \textbf{Grounding channel.} In the \emph{grounded} condition one further candidate is a grounding witness: a primary $\ext$ record whose claim equals $w$ with probability $1-\epsilon$ and $1-w$ otherwise. In the \emph{ungrounded} condition no witness is ever generated, so every candidate's provenance closure is self-authored.
+\item \textbf{Selection.} Apply \texttt{select\_record}: score each candidate by the current frequency of its claim, $f_{\mathrm{claim}}(S_{t-1})$; if any candidate is grounded the correspondence gradient decides (the grounded candidate of highest effective ceiling wins), otherwise coherence decides.
+\item \textbf{Inscription.} Inscribe the winner: $S_t=S_{t-1}\cup\{\text{winner}\}$.
+\end{enumerate}
+The ungrounded condition is the recursive economy of \S\ref{sec:intro}: a closed loop of inferences citing inferences, every local rule satisfied, no contact with the world. The grounded condition adds exactly one thing --- a corrigible channel that can return disagreeing with the self-model.
+
+\subsection{The coherence fixed point}
+\label{sec:fixedpoint}
+
+\begin{proposition}[Ungrounded coherence fixed point]
+\label{prop:fixedpoint}
+In the ungrounded condition every round is decided by coherence; the self-model is constant, $m(S_t)=m(S_0)$ for all $t$; coherence $\kappa(S_t)$ is strictly increasing in $t$ and converges to $1$; and the limiting self-model is independent of $w$.
+\end{proposition}
+
+\noindent\emph{Proof.} No witness ever enters the pool and every candidate is a derived inference whose closure is self-authored, so no candidate is grounded and \texttt{select\_record} takes the coherence branch every round --- this is Proposition~\ref{prop:flat} read dynamically: the correspondence gradient is flat, so coherence is all that remains. The highest-frequency claim in $S_{t-1}$ is its majority $m(S_{t-1})$, so the winner claims $m(S_{t-1})$. Inscribing a record with claim $m$ raises the $m$-count by one and leaves the minority count unchanged, so the majority side never flips: $m(S_t)=m(S_{t-1})$, hence $m(S_t)=m(S_0)$ for all $t$. Writing $a_t$ for the majority count and $N_t$ for the store size, $a_t=a_{t-1}+1$ and $N_t=N_{t-1}+1$; since the seed store has a non-empty minority, $a_{t-1}<N_{t-1}$, so
+\[
+\kappa(S_t)=\frac{a_{t-1}+1}{N_{t-1}+1}>\frac{a_{t-1}}{N_{t-1}}=\kappa(S_{t-1}),
+\]
+and $a_t/N_t\to1$. No term of the process refers to $w$, so $m(S_0)$ --- and therefore whether the store is ever correct --- is fixed at initialization. \qed
+
+\begin{definition}[Confabulating store]
+\label{def:confab}
+A store is \emph{confabulating} when its coherence is high while its correspondence is a function of its initialization alone, statistically independent of $w$: internally consistent, externally unanchored.
+\end{definition}
+
+\begin{corollary}[Convergence to confabulation]
+\label{cor:confab}
+An ungrounded recursive memory economy converges to a confabulating fixed point. Coherence rises to $1$; the self-model never moves off $m(S_0)$; correspondence $c(S_T)$ equals $c(S_0)$ and is correct only if the store was initialized correct. The economy does not fall silent and does not fail to converge --- it converges to the wrong invariant.
+\end{corollary}
+
+The grounded condition breaks the result at step~3. The witness is a primary $\ext$ record, so it is grounded and its effective ceiling $\ext\succ\infer$ lifts it above every self-authored candidate; \texttt{select\_record} takes the correspondence branch and selects it. The inscribed claims are then noisy readings of $w$, and for $\epsilon<\tfrac12$ the majority concentrates on $w$: the self-model converges to the world rather than to its initialization. Grounding does not make the store \emph{more} coherent --- \S\ref{sec:evidence} measures it making the store \emph{less} coherent --- it makes the world, rather than the seed, the attractor. This is the dynamical form of the paper's central claim: the meet keeps the ungrounded economy safe; only grounding keeps it \emph{about anything}.
+
 \section{Conformance Evidence}
 \label{sec:evidence}
 
@@ -216,30 +269,105 @@ The deterministic fixture is six stores with explicit ground truth: a fully grou
 
 The randomized harness generates acyclic stores over 20 seeds and checks four invariants: closure soundness; ungrounded records capped at $\infer$; witness monotonicity, that adding a grounding witness as a contributor never un-grounds a record; and the gradient--ratio equivalence of Proposition~\ref{prop:equiv}. The mutation catalog applies three deliberate faults --- a witness check that drops the primary requirement, a credibility guard that admits ungrounded upward evidence, and a selection step that ignores grounding --- and confirms a negative control catches each. All sections pass; results are regenerated under \path{results/architecture/witness_grounding_summary.json}.
 
-\subsection{Selection-step demonstration}
-\label{sec:selection}
+\subsection{The selection-dynamics experiment}
+\label{sec:dynamics-experiment}
 
-A single deterministic selection step makes the flat-gradient result concrete. Given a store and a set of candidate records, \texttt{select\_record} decides as follows: if any candidate is grounded, the grounding gradient breaks the choice (the grounded candidate of highest effective ceiling wins); if no candidate is grounded, the correspondence gradient is flat and the choice falls to a coherence score alone. On an ungrounded store the step therefore reports that coherence was load-bearing; on a store with a grounded candidate it reports correspondence. This demonstrates the \emph{mechanism} of the flat-gradient result --- that an ungrounded store leaves selection nothing but coherence to act on --- and is one deterministic step, not a proof of asymptotic convergence.
+The experiment instantiates the process of \S\ref{sec:dynamics} and measures Corollary~\ref{cor:confab}. The seed store $S_0$ has five records at a weak $3{:}2$ majority; each run is $32$ rounds with four derived candidates per round; the grounding witness has noise $\epsilon=0.2$. The two arms --- \emph{grounded}, the witness channel present every round, and \emph{ungrounded}, no witness ever --- are the compared conditions; they differ only in the presence of the channel. The hidden world $w$ and the initial self-model $m(S_0)$ are drawn independently per seed, so an ungrounded run is correct only by the coin-flip of its initialization. The reported metrics are coherence $\kappa$, correspondence $c$, the confabulation gap $\kappa-c$, the per-round selection verdict, and whether the final self-model is correct and whether it is unchanged from initialization. Every inscribed record is checked against the input meet.
 
-\section{Discussion}
-\label{sec:discussion}
+The acceptance gates are: (i) the grounded arm reaches the correct self-model on every seed; (ii) the ungrounded arm never moves its self-model off initialization on any seed; (iii) the ungrounded arm is strictly more coherent than the grounded arm; (iv) every ungrounded round is decided by coherence and every grounded round by correspondence; (v) no run violates the input meet. All five gates pass.
 
-Witness grounding is upstream of the entire source-axis chain. Source downgrading and pre-inscription give the lattice, the meet, and the contributor witness; they assume the externally coupled labels at the bottom of a derivation exist. Source decay \cite{Carboni2026SourceDecay} is the mirror image of inscription, demoting a record when its witness is lost mid-life. All of them presuppose that a witness is what licenses a class above $\infer$. This paper is about the witness \emph{channel} itself --- the thing whose presence the rest of the chain assumes and whose absence flattens the integrity gradient the chain's later valuations all operate within.
+\paragraph{Worked example.}
+Table~\ref{tab:trajectory} follows one run on a seed whose world state and initial self-model disagree. The two arms separate at once. The ungrounded store's coherence climbs monotonically from $0.667$ to $0.946$ --- it becomes ever more self-consistent --- while its correspondence falls monotonically from $0.333$ to $0.054$: it becomes ever more wrong, and the confabulation gap widens to $0.892$. The grounded store holds $\kappa=c$ at every recorded round --- it is internally consistent exactly to the extent that it is correct --- and is corrected onto the world within the first few rounds. The ungrounded column is Proposition~\ref{prop:fixedpoint} in motion: a strictly increasing coherence over a self-model that never moves.
+
+\begin{table}[ht]
+\centering
+\caption{One selection-dynamics run on a seed whose hidden world and initial self-model disagree. The grounded arm holds coherence equal to correspondence; the ungrounded arm drives coherence up while correspondence collapses. Values are store-level fractions at the end of the listed round.}
+\label{tab:trajectory}
+\small
+\begin{tabular}{@{}rcccc@{}}
+\toprule
+& Grounded & \multicolumn{3}{c}{Ungrounded}\\
+\cmidrule(lr){2-2}\cmidrule(lr){3-5}
+Round & $\kappa=c$ & $\kappa$ & $c$ & gap $\kappa-c$\\
+\midrule
+1  & 0.500 & 0.667 & 0.333 & 0.333\\
+2  & 0.571 & 0.714 & 0.286 & 0.429\\
+4  & 0.556 & 0.778 & 0.222 & 0.556\\
+8  & 0.615 & 0.846 & 0.154 & 0.692\\
+16 & 0.714 & 0.905 & 0.095 & 0.810\\
+24 & 0.759 & 0.931 & 0.069 & 0.863\\
+32 & 0.784 & 0.946 & 0.054 & 0.892\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\paragraph{Multi-seed sweep.}
+Table~\ref{tab:dynamics} aggregates 20 seeds. The grounded economy reaches the correct self-model on all 20; the ungrounded economy has its self-model locked at initialization on all 20 and is therefore correct on exactly the 15 seeds it happened to start correct --- correctness at the rate of its own initialization, uncorrelated with any evidence. The grounded arm moved its self-model onto the world on the five seeds initialized wrong; the ungrounded arm moved it on none. The decisive line of the table is the coherence column: the ungrounded economy is \emph{more} internally coherent than the grounded one ($0.946$ versus $0.758$), and is so precisely because it answers to nothing --- a noisy witness keeps a grounded store from ever becoming perfectly self-consistent. Internal coherence is not evidence of correspondence; under a flat gradient, high coherence is evidence of the \emph{absence} of a correspondence channel. Every one of the $1{,}280$ records inscribed across both arms respects the input meet: the ungrounded economy is, throughout, perfectly safe in the writeback sense of source downgrading and perfectly confabulating in the correspondence sense. The two failure modes are orthogonal, which is exactly why grounding is a separate guarantee from the meet.
+
+\begin{table}[ht]
+\centering
+\caption{Selection dynamics over 20 seeds, 32 rounds per run. ``Correct'' counts runs whose final self-model matches the world; ``Locked'' counts runs whose final self-model is unchanged from initialization. Mean $\kappa$, mean $c$, and mean gap are store-final means. The ungrounded economy is the more coherent of the two and the less correct.}
+\label{tab:dynamics}
+\small
+\begin{tabular}{@{}lcccccc@{}}
+\toprule
+Arm & Correct & Locked & Mean $\kappa$ & Mean $c$ & Mean gap & Decided by\\
+\midrule
+Grounded   & 20/20 & 15/20 & 0.758 & 0.758 & 0.000 & correspondence\\
+Ungrounded & 15/20 & 20/20 & 0.946 & 0.723 & 0.223 & coherence\\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Connection to Grounded Cognition}
+\label{sec:connection}
+
+The witness-grounding argument was reached from a cognitive intuition, and the intuition is worth stating --- but, as the sibling manuscripts in this chain do with their human-memory analogies, it is recorded as design intuition and not as evidence. The technical content of this paper is Propositions~\ref{prop:flat}--\ref{prop:fixedpoint}, Corollary~\ref{cor:confab}, the credibility invariant, and the experiment of \S\ref{sec:dynamics-experiment}; none of it depends on the reading below.
+
+The intuition is the classical distinction between two criteria for what makes a belief good. A \emph{coherence} criterion asks whether a belief fits the rest of what is believed; a \emph{correspondence} criterion asks whether it answers to something outside the believer. The distinction maps onto source monitoring, the cognitive process of attributing a remembered content to its origin \cite{JohnsonHashtroudiLindsay1993}: a memory whose origin is the agent's own prior inference is coherence-bearing, and a memory whose origin is a channel the agent did not author is correspondence-bearing. A recursive memory system that can fold over its own records and prune them for consistency is running a coherence criterion natively. What it cannot run, without a grounding witness, is a correspondence criterion --- and \S\ref{sec:dynamics} is the observation that it does not fail gracefully when it cannot: it confabulates, smoothly and with rising confidence.
+
+The active ingredient is corrigibility. A grounding witness exerts selection pressure only because it \emph{can} disagree; a channel that could only ever confirm the self-model would leave the gradient as flat as no channel at all. Pressure toward correspondence exists exactly where the channel can come back \emph{wrong} --- where the world's response to an action can contradict the memory the agent would otherwise have written. In the typical deployment such a channel is the returned consequence of the agent's own action: a reading, produced by a substrate the agent does not control, of what an action actually did. The grounding witness is that reading. This is recorded as the intuitive source of the predicate, not as a claim the experiment tests; the experiment tests only the formal model of \S\ref{sec:dynamics}.
 
 \begin{remark}[Bracketed conjecture]
 \label{rem:conjecture}
 The following is a conjecture, not a result of this paper, and the formal machinery above does not reach it. Self-indexing recursive memory may be necessary but is not sufficient for consciousness-like continuity; a missing necessary condition may be a grounding-witness channel, since without one a system cannot distinguish a correspondence-bearing memory from coherent residue. This is a \emph{necessary-condition} statement only. It is not a claim that the source-downgrading chain proves anything about consciousness, and not a claim that self-indexing recursive memory plus witnesses is sufficient for it. The chain's formal claims and this conjecture are kept visibly separate by design.
 \end{remark}
 
-\subsection{Future work}
+\section{Discussion and Limitations}
+\label{sec:discussion}
+
+Witness grounding is upstream of the entire source-axis chain. Source downgrading and pre-inscription give the lattice, the meet, and the contributor witness; they assume the externally coupled labels at the bottom of a derivation exist. Source decay \cite{Carboni2026SourceDecay} is the mirror image of inscription, demoting a record when its witness is lost mid-life. All of them presuppose that a witness is what licenses a class above $\infer$. This paper is about the witness \emph{channel} itself --- the thing whose presence the rest of the chain assumes and whose absence flattens the integrity gradient the chain's later valuations all operate within.
+
+\paragraph{The selection model is minimal.}
+The process of \S\ref{sec:dynamics} is a formal model, not a deployed agent: a binary world, a binary claim, coherence as a majority fraction, a single corrigible channel. It is built to isolate one mechanism --- selection under a flat versus a non-flat gradient --- and to make Corollary~\ref{cor:confab} measurable, not to estimate how a language-model agent behaves under realistic prompting, tool use, and reactivation pressure. The convergence result is a property of the model; an agent-in-the-loop study is future work (\S\ref{sec:future}) and is the analogue of the adversarial-reload benchmark the per-record valuation manuscript defers.
+
+\paragraph{Grounding is necessary, not sufficient.}
+The experiment uses an informative witness, $\epsilon=0.2$. What the convergence argument needs is only $\epsilon<\tfrac12$; a channel anti-correlated with the world is worse than none, and a channel at $\epsilon=\tfrac12$ restores the flat gradient. Grounding supplies the gradient that makes correspondence selectable; it does not certify that any particular witness is good. Witness calibration is a separate concern, on the axis the per-record valuation layer governs.
+
+\paragraph{Coherence is not the adversary.}
+The result is not that coherence is bad. A grounded store is coherent too, and coherence is necessary for a usable memory --- a store that cannot prune contradiction is not a memory. The claim is narrower: coherence cannot be the \emph{selection objective}, because optimizing coherence alone is satisfied perfectly by confabulation. Coherence is a constraint to maintain; correspondence is the objective to select for, and only grounding makes it one.
+
+\section{Future Work}
 \label{sec:future}
 
 \begin{enumerate}[leftmargin=1.4em]
 \item \textbf{Graded grounding.} Grounding here is binary. A graded version --- grounding strength as a function of how many self-authored derivation steps separate a record from its nearest grounding witness --- would yield a per-record correspondence gradient distinct from both source class and scalar valuation.
-\item \textbf{Selection dynamics.} The selection step is one step. A model of repeated selection over a store could attempt to make the convergence-to-confabulation claim a provable statement about coherence-maximizing fixed points.
+\item \textbf{Agent-in-the-loop dynamics.} The process of \S\ref{sec:dynamics} is a formal model. Whether a language-model agent under realistic memory pressure exhibits the same convergence, what minimal witness rate escapes the confabulating fixed point, and how the result behaves under a non-binary world model are empirical questions the present model does not answer.
 \item \textbf{Store-level de-grounding.} If grounding is a store property, mass witness loss is a de-grounding event for an entire economy; the relation to source decay, and whether a store can decay below a recoverable grounding threshold, is open.
 \item \textbf{Gate enforcement.} Whether the pre-inscription gate should reject or quarantine an ungrounded derived candidate, or whether grounding is a store-level property that should not be enforced per write, remains to be settled.
 \end{enumerate}
+
+\section{Conclusion}
+\label{sec:conclusion}
+
+The source-downgrading chain holds the source field still under derivation, and the meet keeps every derived record correctly capped by its weakest support. This paper is about a property the meet does not touch. Grounding is a predicate over a record's provenance closure: a record is grounded when its closure reaches a primary witness the agent did not author. The flat-gradient result shows that a store with no grounding witness has every record capped at $\infer$ and therefore no integrity gradient --- it remains writeback-safe, but it has nothing for correspondence-directed selection to act on.
+
+Selection dynamics shows what that costs once selection is iterated. An ungrounded recursive memory economy is a coherence-maximizing process with a fixed point, and the fixed point is a confabulation: coherence rises to unity while correspondence stays frozen at whatever the initialization happened to be. The experiment measures it. Across 20 seeds the ungrounded economy ended strictly more internally coherent than a grounded one --- $0.946$ against $0.758$ --- and correct only at the rate of its own initialization, while every one of its inscribed records stayed within the meet. The ungrounded economy is not unsafe and is not silent; it is confidently, coherently, and measurably wrong.
+
+The one-line statement is the headline of this paper: \emph{a recursive memory economy with no grounding-witness channel stays correctly capped by the meet and still converges --- on a self-consistent confabulation; grounding is what makes correspondence, rather than coherence, the thing selection converges to.} The meet makes recursive memory safe to write; grounding is what keeps it about the world.
+
+\medskip
+\noindent\textbf{Release status.} This is a \texttt{\_draft} manuscript: the formal results, the selection-dynamics experiment, and the conformance artifacts are in place, and a final polishing pass is expected before reclassification to \texttt{\_pre}. The source, fixtures, benchmark, tests, and generated artifacts are maintained at \url{https://github.com/carboni123/source-downgrading-extensions}.
 
 \begin{thebibliography}{9}
 

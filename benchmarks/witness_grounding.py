@@ -10,6 +10,7 @@ from __future__ import annotations
 
 import json
 import sys
+from dataclasses import asdict
 from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -20,12 +21,29 @@ if str(SRC) not in sys.path:
 from fgm.extensions.witness_grounding import (  # noqa: E402
     evaluate_witness_grounding,
     make_witness_grounding_fixture,
+    run_selection_dynamics_multiseed,
     run_witness_grounding_multiseed,
     run_witness_grounding_mutation_catalog,
     run_witness_grounding_properties,
+    selection_dynamics_worked_example,
 )
 
 OUTPUT = ROOT / "results" / "architecture" / "witness_grounding_summary.json"
+
+
+def _selection_dynamics_section() -> dict:
+    """Multi-seed sweep plus a single-seed worked example."""
+    multiseed = run_selection_dynamics_multiseed()
+    example = selection_dynamics_worked_example()
+    return {
+        "pass": multiseed["pass"],
+        "multiseed": multiseed,
+        "worked_example": {
+            "seed": example["seed"],
+            "grounded": asdict(example["grounded"]),
+            "ungrounded": asdict(example["ungrounded"]),
+        },
+    }
 
 
 def main() -> None:
@@ -40,6 +58,7 @@ def main() -> None:
             if key != "per_seed"
         },
         "mutation": run_witness_grounding_mutation_catalog(),
+        "selection_dynamics": _selection_dynamics_section(),
     }
     summary["all_pass"] = all(
         section["pass"]
